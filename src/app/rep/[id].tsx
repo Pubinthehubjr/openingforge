@@ -1,4 +1,4 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
@@ -18,10 +18,24 @@ import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
 import { Analysis } from '../../engine/EngineProvider';
 import {
+  EMPTY_LINE,
+  EditorLine,
+  canGoForward,
+  discardUnsaved,
+  fenAt,
+  forward,
+  lineToNode,
+  playOnLine,
+  saveLine,
+  savedIdAt,
+  toEnd,
+  unsavedCount,
+} from '../../lib/line';
+import {
   MoveInput,
-  ROOT_ID,
-  addMove,
+  Repertoire,
   deleteNode,
+  moveLabel,
   exportPgn,
   importPgn,
   isUserMove,
@@ -38,34 +52,89 @@ export default function RepertoireEditor() {
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
-  const [currentId, setCurrentId] = useState(ROOT_ID);
+  const [line, setLine] = useState<EditorLine>(EMPTY_LINE);
   const [flipped, setFlipped] = useState(false);
   const [engineOn, setEngineOn] = useState(true);
   const [bestArrow, setBestArrow] = useState<Arrow | null>(null);
   const [dialog, setDialog] = useState<null | 'comment' | 'import'>(null);
   const [draft, setDraft] = useState('');
 
-  const node = rep?.nodes[currentId] ?? rep?.nodes[ROOT_ID];
+  const fen = fenAt(line);
+  const savedId = savedIdAt(line);
+  const node = savedId ? rep?.nodes[savedId] : undefined;
+  const unsaved = unsavedCount(line);
 
   const onAnalysis = useCallback((a: Analysis | null) => {
     const uci = a?.lines[0]?.pvUci[0];
     setBestArrow(uci ? { ...uciToMove(uci) } : null);
   }, []);
 
-  const play = useCallback(
-    (move: MoveInput) => {
-      if (!rep || !node) return;
-      const res = addMove(rep, node.id, move);
-      if (!res) return;
-      if (res.rep !== rep) update(rep.id, () => res.rep);
-      setCurrentId(res.nodeId);
+  const save = useCallback(() => {
+    if (!rep) return;
+    const res = saveLine(rep, line);
+    update(rep.id, () => res.rep);
+    setLine(res.line);
+  }, [rep, line, update]);
+
+  /**
+   * Runs `next` unless it would throw away unsaved moves, in which case it asks first.
+   * Saving first keeps the old line in the repertoire, then `next` runs on the saved repertoire.
+   */
+  const guardUnsaved = useCallback(
+    (lost: number, next: (r: Repertoire, l: EditorLine) => EditorLine) => {
+      if (!rep) return;
+      if (lost === 0) {
+        setLine((l) => next(rep, l));
+        return;
+      }
+      Alert.alert('Save the line first?', `${lost} unsaved ${lost === 1 ? 'move' : 'moves'} would be lost.`, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: () => setLine((l) => next(rep, l)) },
+        {
+          text: 'Save',
+          onPress: () => {
+            const res = saveLine(rep, line);
+            update(rep.id, () => res.rep);
+            setLine(next(res.rep, res.line));
+          },
+        },
+      ]);
     },
-    [rep, node, update],
+    [rep, line, update],
   );
 
-  const lastMove = useMemo(() => (node && node.uci ? uciToMove(node.uci) : null), [node]);
+  const play = useCallback(
+    (move: MoveInput) => {
+      if (!rep) return;
+      const result = playOnLine(rep, line, move);
+      if (!result) return;
+      // Unsaved moves after the board position are replaced unless the same move was played.
+      const lost = result.entries === line.entries ? 0 : line.entries.slice(line.cursor).filter((e) => !e.savedId).length;
+      guardUnsaved(lost, (r, l) => playOnLine(r, l, move) ?? l);
+    },
+    [rep, line, guardUnsaved],
+  );
 
-  if (!rep || !node) {
+
+  // Ask before leaving the screen with moves that are not saved.
+  usePreventRemove(unsaved > 0, ({ repeat }) => {
+    Alert.alert('Save this line?', `You have ${unsaved} unsaved ${unsaved === 1 ? 'move' : 'moves'}.`, [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: repeat },
+      {
+        text: 'Save',
+        onPress: () => {
+          save();
+          repeat();
+        },
+      },
+    ]);
+  });
+
+  const current = line.cursor > 0 ? line.entries[line.cursor - 1] : null;
+  const lastMove = useMemo(() => (current ? uciToMove(current.uci) : null), [current]);
+
+  if (!rep) {
     return (
       <View style={styles.screen}>
         <Text style={styles.muted}>This repertoire no longer exists.</Text>
@@ -74,19 +143,12 @@ export default function RepertoireEditor() {
   }
 
   const orientation = flipped ? (rep.side === 'w' ? 'b' : 'w') : rep.side;
-  const parentId = node.parentId;
-
-  const goForward = () => {
-    if (node.children[0]) setCurrentId(node.children[0]);
-  };
-  const goEnd = () => {
-    let cur = node;
-    while (cur.children[0]) cur = rep.nodes[cur.children[0]];
-    setCurrentId(cur.id);
-  };
+  const parentId = node?.parentId ?? null;
+  const goTo = (id: string) => guardUnsaved(unsaved, (r) => lineToNode(r, id));
+  const back = () => setLine((l) => ({ ...l, cursor: Math.max(0, l.cursor - 1) }));
 
   const removeCurrent = () => {
-    if (!parentId) return;
+    if (!node || !parentId) return;
     Alert.alert('Delete move?', `${node.san} and every move after it will be removed.`, [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -94,16 +156,18 @@ export default function RepertoireEditor() {
         style: 'destructive',
         onPress: () => {
           update(rep.id, (r) => deleteNode(r, node.id));
-          setCurrentId(parentId);
+          setLine(lineToNode(rep, parentId));
         },
       },
     ]);
   };
 
-  const siblings = parentId ? rep.nodes[parentId].children : [];
-  const isMain = siblings[0] === node.id;
-  const yourMove = parentId ? isUserMove(rep, node.id) : false;
-  const userAlternatives = node.children.length > 1 && node.children.every((c) => isUserMove(rep, c));
+  const siblings = node && parentId ? rep.nodes[parentId].children : [];
+  const isMain = !!node && siblings[0] === node.id;
+  const yourMove = node && parentId ? isUserMove(rep, node.id) : false;
+  const userAlternatives =
+    !!node && node.children.length > 1 && node.children.every((c) => isUserMove(rep, c));
+  const firstUnsaved = line.entries.findIndex((e) => !e.savedId);
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
@@ -120,7 +184,7 @@ export default function RepertoireEditor() {
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={{ alignItems: 'center' }}>
           <Board
-            fen={node.fen}
+            fen={fen}
             size={boardSize}
             orientation={orientation}
             onMove={play}
@@ -130,16 +194,16 @@ export default function RepertoireEditor() {
         </View>
 
         <View style={styles.controls}>
-          <Ctrl label="⏮" onPress={() => setCurrentId(ROOT_ID)} disabled={!parentId} />
-          <Ctrl label="◀" onPress={() => parentId && setCurrentId(parentId)} disabled={!parentId} />
-          <Ctrl label="▶" onPress={goForward} disabled={node.children.length === 0} />
-          <Ctrl label="⏭" onPress={goEnd} disabled={node.children.length === 0} />
+          <Ctrl label="⏮" onPress={() => setLine((l) => ({ ...l, cursor: 0 }))} disabled={line.cursor === 0} />
+          <Ctrl label="◀" onPress={back} disabled={line.cursor === 0} />
+          <Ctrl label="▶" onPress={() => setLine((l) => forward(rep, l))} disabled={!canGoForward(rep, line)} />
+          <Ctrl label="⏭" onPress={() => setLine((l) => toEnd(rep, l))} disabled={!canGoForward(rep, line)} />
           <Ctrl label="⇅" onPress={() => setFlipped((f) => !f)} />
         </View>
 
         <View style={styles.section}>
           <EnginePanel
-            fen={node.fen}
+            fen={fen}
             enabled={engineOn}
             onToggle={() => setEngineOn((v) => !v)}
             onAnalysis={onAnalysis}
@@ -147,7 +211,17 @@ export default function RepertoireEditor() {
           />
         </View>
 
-        {parentId ? (
+        {unsaved > 0 ? (
+          <View style={[styles.section, styles.saveBar]}>
+            <Text style={styles.saveText}>
+              {unsaved} unsaved {unsaved === 1 ? 'move' : 'moves'}
+            </Text>
+            <Small label="Discard" onPress={() => setLine((l) => discardUnsaved(l))} />
+            <Small label="Save line" primary onPress={save} />
+          </View>
+        ) : null}
+
+        {node && parentId ? (
           <View style={[styles.section, styles.row]}>
             <Text style={[styles.muted, { flex: 1 }]}>
               {yourMove ? 'Your move' : "Opponent's move"}: <Text style={styles.strong}>{node.san}</Text>
@@ -170,7 +244,24 @@ export default function RepertoireEditor() {
         ) : null}
 
         <View style={[styles.section, styles.card]}>
-          <MoveTree rep={rep} currentId={currentId} onSelect={setCurrentId} />
+          <MoveTree rep={rep} currentId={savedId ?? ''} onSelect={goTo} />
+          {firstUnsaved !== -1 ? (
+            <Text style={styles.unsavedLine}>
+              Unsaved:{' '}
+              {line.entries.slice(firstUnsaved).map((e, i) => {
+                const ply = firstUnsaved + i + 1;
+                return (
+                  <Text
+                    key={ply}
+                    onPress={() => setLine((l) => ({ ...l, cursor: ply }))}
+                    style={ply === line.cursor ? styles.unsavedActive : undefined}
+                  >
+                    {moveLabel(ply, e.san, i === 0)}{' '}
+                  </Text>
+                );
+              })}
+            </Text>
+          ) : null}
         </View>
 
         <View style={[styles.section, styles.row]}>
@@ -188,7 +279,7 @@ export default function RepertoireEditor() {
       <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
         <View style={styles.backdrop}>
           <View style={styles.dialog}>
-            <Text style={styles.dialogTitle}>{dialog === 'comment' ? `Note on ${node.san}` : 'Import PGN'}</Text>
+            <Text style={styles.dialogTitle}>{dialog === 'comment' ? `Note on ${node?.san ?? ''}` : 'Import PGN'}</Text>
             {dialog === 'import' ? (
               <Text style={styles.muted}>
                 Paste a game or line. Its main line is added to this repertoire, and moves you already have are
@@ -211,12 +302,12 @@ export default function RepertoireEditor() {
                 primary
                 onPress={() => {
                   if (dialog === 'comment') {
-                    update(rep.id, (r) => setComment(r, node.id, draft));
+                    if (node) update(rep.id, (r) => setComment(r, node.id, draft));
                   } else {
                     try {
                       const res = importPgn(rep, draft);
                       update(rep.id, () => res.rep);
-                      setCurrentId(res.lastNodeId);
+                      setLine(lineToNode(res.rep, res.lastNodeId));
                       Alert.alert('Imported', `${res.added} new ${res.added === 1 ? 'move' : 'moves'} added.`);
                     } catch (e) {
                       Alert.alert('Could not read that PGN', String((e as Error).message ?? e));
@@ -274,6 +365,19 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 14 },
   strong: { color: colors.text, fontWeight: '700' },
   warn: { color: colors.accent, fontSize: 13 },
+  saveBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.card,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+  },
+  saveText: { color: colors.text, fontWeight: '600', flex: 1 },
+  unsavedLine: { color: colors.accent, fontStyle: 'italic', marginTop: 8, fontSize: 15, lineHeight: 24 },
+  unsavedActive: { backgroundColor: colors.accent, color: '#000' },
   small: { backgroundColor: colors.cardAlt, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 },
   smallText: { color: colors.text, fontWeight: '600', fontSize: 13 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
