@@ -87,9 +87,14 @@ export default function Home() {
           );
         }}
         ListFooterComponent={
-          <Pressable style={[styles.btn, styles.newBtn]} onPress={() => setCreating(true)}>
-            <Text style={styles.btnText}>+ New repertoire</Text>
-          </Pressable>
+          <View style={{ gap: 12 }}>
+            <Pressable style={[styles.btn, styles.newBtn]} onPress={() => setCreating(true)}>
+              <Text style={styles.btnText}>+ New repertoire</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push('/backup')} hitSlop={8} style={styles.footerLink}>
+              <Text style={styles.footerLinkText}>Back up and restore</Text>
+            </Pressable>
+          </View>
         }
       />
       {repertoires.length > 0 ? <Text style={styles.hint}>Long-press a repertoire to delete it.</Text> : null}
@@ -151,6 +156,8 @@ const styles = StyleSheet.create({
   newBtn: { marginTop: 4, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' },
   emptyBox: { padding: 20, gap: 8, alignItems: 'center' },
   emptyTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  footerLink: { alignItems: 'center', paddingVertical: 6 },
+  footerLinkText: { color: colors.accent, fontSize: 15 },
   headerLink: { color: colors.accent, fontSize: 16 },
   hint: { color: colors.muted, fontSize: 12, textAlign: 'center', paddingBottom: 8 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },

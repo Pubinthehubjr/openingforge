@@ -11,6 +11,8 @@ interface StoreValue {
   upsert: (rep: Repertoire) => void;
   update: (id: string, fn: (rep: Repertoire) => Repertoire) => void;
   remove: (id: string) => void;
+  /** Replaces every repertoire at once, e.g. when restoring a backup. */
+  replaceAll: (list: Repertoire[]) => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -58,6 +60,10 @@ export function RepertoireStoreProvider({ children }: { children: React.ReactNod
     setRepertoires((list) => list.filter((r) => r.id !== id));
   }, []);
 
+  const replaceAll = useCallback((list: Repertoire[]) => {
+    setRepertoires(list);
+  }, []);
+
   const value = useMemo<StoreValue>(
     () => ({
       loaded,
@@ -66,8 +72,9 @@ export function RepertoireStoreProvider({ children }: { children: React.ReactNod
       upsert,
       update,
       remove,
+      replaceAll,
     }),
-    [loaded, repertoires, upsert, update, remove],
+    [loaded, repertoires, upsert, update, remove, replaceAll],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
