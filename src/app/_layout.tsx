@@ -14,12 +14,15 @@ export default function RootLayout() {
           <StatusBar style="light" />
           <Stack
             screenOptions={{
-              headerStyle: { backgroundColor: colors.card },
-              headerTintColor: colors.text,
+              headerStyle: { backgroundColor: colors.bg },
+              headerShadowVisible: false,
+              headerTintColor: colors.accent,
+              headerTitleStyle: { color: colors.text, fontWeight: '600' },
+              headerBackButtonDisplayMode: 'minimal',
               contentStyle: { backgroundColor: colors.bg },
             }}
           >
-            <Stack.Screen name="index" options={{ title: 'OpeningForge' }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
             <Stack.Screen name="rep/[id]" options={{ title: 'Repertoire' }} />
             <Stack.Screen name="drill/[id]" options={{ title: 'Drill' }} />
             <Stack.Screen name="backup" options={{ title: 'Backup and restore' }} />

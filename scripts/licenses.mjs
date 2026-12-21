@@ -141,7 +141,7 @@ function check() {
 
   // 6. The app has a Licences screen that people can reach.
   if (!existsSync(join(root, 'src/app/licenses.tsx'))) fail('The in-app Licences screen (src/app/licenses.tsx) is missing.');
-  else if (!read('src/app/index.tsx').includes("'/licenses'")) fail('The home screen no longer links to the Licences screen.');
+  else if (!read('src/app/(tabs)/settings.tsx').includes("'/licenses'")) fail('The Settings tab no longer links to the Licences screen.');
 
   if (problems.length) {
     console.error(`Open-source licence check failed (${problems.length} problem${problems.length > 1 ? 's' : ''}):`);

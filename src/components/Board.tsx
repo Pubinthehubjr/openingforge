@@ -24,6 +24,8 @@ interface Props {
   arrows?: Arrow[];
   /** Squares to tint, for example to show a wrong answer. */
   marks?: Record<string, string>;
+  /** Show the a-h and 1-8 labels. Turn off for small previews. */
+  coordinates?: boolean;
 }
 
 function squareAt(row: number, col: number, orientation: Side): string {
@@ -40,7 +42,7 @@ function centerOf(square: string, cell: number, orientation: Side) {
   return { x: col * cell + cell / 2, y: row * cell + cell / 2 };
 }
 
-function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, marks }: Props) {
+function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, marks, coordinates = true }: Props) {
   const cell = size / 8;
   const chess = useMemo(() => new Chess(fen), [fen]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -122,12 +124,12 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
               }
             />
           ) : null}
-          {col === 0 ? (
+          {coordinates && col === 0 ? (
             <Text style={[styles.coord, { top: 1, left: 2, color: light ? colors.darkSquare : colors.lightSquare }]}>
               {sq[1]}
             </Text>
           ) : null}
-          {row === 7 ? (
+          {coordinates && row === 7 ? (
             <Text style={[styles.coord, { bottom: 0, right: 2, color: light ? colors.darkSquare : colors.lightSquare }]}>
               {sq[0]}
             </Text>

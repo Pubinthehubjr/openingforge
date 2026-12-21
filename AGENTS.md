@@ -51,7 +51,7 @@ and Google Play. The owner relies on you to keep it compliant. Read `OPEN_SOURCE
 - Never add code, assets or libraries whose licence is not GPL-3.0 compatible (no proprietary SDKs,
   "non-commercial" licences or GPL-2.0-only code) without asking the owner first and explaining why.
 - Anything copied into the repo (not installed from npm) goes into `src/legal/components.json`.
-- Keep the About and licences screen (`src/app/licenses.tsx`) linked from the home screen. Paywalls must
+- Keep the About and licences screen (`src/app/licenses.tsx`) linked from the Settings tab. Paywalls must
   never hide it.
 - Never commit secrets: the repository will become public.
 - Before any build goes to anyone else (TestFlight, Play testing, store release), walk the owner

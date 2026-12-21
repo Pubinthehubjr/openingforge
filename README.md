@@ -1,25 +1,48 @@
 # OpeningForge
 
-An opening trainer for iPhone and Android. Build a repertoire move by move on the board, keep as many
-branches as you like, see Stockfish's evaluation of every position, and drill your lines with spaced
-repetition until you know them.
+**A chess opening trainer for iPhone and Android.** Build your repertoire move by move, keep every
+branch you need, check each position with Stockfish, and drill your lines with spaced repetition until
+they stick.
 
-Built with Expo (React Native). Stockfish runs on the phone itself, offline.
+<p align="center">
+  <img src="docs/screenshots/train.png" width="200" alt="Train tab: moves due today, progress and repertoires to review" />
+  <img src="docs/screenshots/repertoires.png" width="200" alt="Repertoires tab with board previews and progress" />
+  <img src="docs/screenshots/editor.png" width="200" alt="Repertoire editor with Stockfish analysis and the move tree" />
+  <img src="docs/screenshots/drill.png" width="200" alt="Drill: play your move from memory" />
+</p>
 
-## Features in this version
+> **Status:** in development, not yet on the App Store or Google Play.
 
-- **Repertoires** for White or Black, saved on the device.
-- **Board editor**: tap a piece, tap a square. Every move you add becomes part of a tree, so going back
-  and playing a different move creates a branch. Make any branch the main line, delete moves, add notes.
-- **Stockfish 19** (lite NNUE, single thread) analyses every position you visit: evaluation bar,
-  top 3 lines, and an arrow for the best move. Tap a line to add its first move to your repertoire.
+## Features
+
+- **Train**: one screen tells you how many moves are due today, roughly how long they will take, and
+  how much of your repertoire you have learned. One tap starts the review.
+- **Repertoires** for White or Black, each with a board preview of its main line and its progress.
+- **Board editor**: tap a piece, then a square. Every move becomes part of a tree, so going back and
+  playing something else creates a branch. Promote any branch to the main line, delete moves, add notes.
+- **Stockfish 19** (lite NNUE) runs on the phone, offline: evaluation, the top 3 lines, and an arrow for
+  the best move. Tap a line to add its move to your repertoire.
 - **Drills**: the app plays your opponent's moves and you answer with yours. Each of your moves is a
-  flashcard with an SM-2 style schedule: misses come back in 10 minutes, correct answers push the next
-  review out to 1 day, 3 days, then further. Lines with due moves are drilled first; when nothing is due
-  you can keep practising.
-- **PGN import and export**: paste a line to add it, export the whole tree with variations.
+  flashcard on an SM-2 style schedule: misses come back in minutes, correct answers come back after
+  1 day, 3 days and then further apart.
+- **PGN import and export**, with variations.
+- **Backup and restore** to a file you keep in Files, iCloud Drive, Google Drive or email.
 
-## Running it on your phone
+## Privacy
+
+There is no account and no server. Your repertoires and progress are stored on your phone only, and the
+app collects no analytics. Nothing leaves the device unless you export a PGN or back up to a file.
+
+## Planned
+
+- A tournament calendar with a countdown on the Train screen.
+- Importing your own games from Lichess, to suggest repertoire lines and show where your games left
+  your preparation. Chess.com support only with Chess.com's written permission.
+
+OpeningForge is an independent project. It is **not affiliated with, endorsed by or sponsored by
+Chess.com or Lichess**.
+
+## Running it
 
 1. Install [Node.js](https://nodejs.org) 20 or newer.
 2. In this folder: `npm install`, then `npx expo start`.
@@ -28,31 +51,30 @@ Built with Expo (React Native). Stockfish runs on the phone itself, offline.
 ## Development
 
 ```bash
-npm run typecheck   # TypeScript
-npm test            # unit tests for the repertoire tree, PGN and spaced repetition
+npx tsc --noEmit          # type check
+npm test                  # unit tests: repertoire tree, PGN, spaced repetition, backup, stats
+npm run licenses:check    # open-source licence rules (see OPEN_SOURCE.md)
 ```
 
-Code layout:
+The same checks run on GitHub for every push.
 
-- `src/app/` screens (Expo Router): home, repertoire editor, drill.
-- `src/lib/repertoire.ts` move tree, PGN import and export.
-- `src/lib/srs.ts` spaced repetition and drill line selection.
-- `src/lib/store.tsx` saving to the device (AsyncStorage).
-- `src/engine/` Stockfish in a hidden WebView. The WASM binary ships as an asset
-  (`assets/engine/stockfish.wasm`) and is handed to a Web Worker in memory, so no network is needed.
-- `src/components/` board, engine panel, move list.
+| Folder | What is in it |
+| --- | --- |
+| `src/app/` | Screens (Expo Router). `(tabs)/` holds Train, Repertoires and Settings; the editor, drill, backup and licences screens open on top. |
+| `src/components/` | The board, engine panel, move list, and shared UI parts in `ui.tsx`. |
+| `src/theme.ts` | Design tokens: colours, spacing, corner radii and text styles. |
+| `src/lib/` | The move tree and PGN (`repertoire.ts`), spaced repetition (`srs.ts`), training stats (`stats.ts`), backups (`backup.ts`), and saving to the device (`store.tsx`). |
+| `src/engine/` | Stockfish in a hidden WebView. The WASM binary ships as an asset (`assets/engine/stockfish.wasm`), so no network is needed. |
+| `src/legal/` | Licence notices shown in the app, and the list of third-party files copied into the repository. |
 
-## Publishing
-
-Use EAS Build and Submit (`npx eas-cli@latest build`, then `submit`). An Apple Developer account
-($99 a year) and a Google Play developer account ($25 once) are needed.
+Publishing uses EAS Build and Submit (`npx eas-cli@latest build`, then `submit`).
 
 ## Licence
 
-GPL-3.0-or-later. The app bundles Stockfish.js (GPLv3) and the cburnett piece set (GPLv2+), so the
-source code of any published version must be made available under the GPL. See
-[OPEN_SOURCE.md](OPEN_SOURCE.md) for the rules this project follows and the release checklist;
-`npm run licenses:check` enforces them on every push.
+OpeningForge is free software: GPL-3.0-or-later. It bundles Stockfish.js (GPLv3) and the cburnett
+piece set (GPLv2 or later). The source code of every published version is available here. See
+[OPEN_SOURCE.md](OPEN_SOURCE.md) for the rules this project follows and its release checklist.
 
-Credits: [Stockfish](https://stockfishchess.org), [Stockfish.js](https://github.com/nmrugg/stockfish.js)
-by Nathan Rugg, [chess.js](https://github.com/jhlywa/chess.js), piece artwork by Colin M.L. Burnett.
+Credits: [Stockfish](https://stockfishchess.org) and its contributors,
+[Stockfish.js](https://github.com/nmrugg/stockfish.js) by Nathan Rugg and Chess.com,
+[chess.js](https://github.com/jhlywa/chess.js), and piece artwork by Colin M.L. Burnett.

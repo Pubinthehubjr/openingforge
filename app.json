@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#161512",
+        "backgroundColor": "#0E1012",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -24,10 +24,11 @@
       "favicon": "./assets/favicon.png"
     },
     "scheme": "openingforge",
-    "backgroundColor": "#161512",
+    "backgroundColor": "#0E1012",
     "plugins": [
       "expo-router",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font"
     ],
     "runtimeVersion": "exposdk:58.0.0",
     "platforms": [

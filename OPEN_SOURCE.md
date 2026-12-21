@@ -15,7 +15,7 @@ if the app starts earning real money or anyone complains.
    including the paywalled parts. In practice: a public GitHub repository, with a git tag for each
    released version (`v1.0.0`, `v1.1.0` and so on).
 3. **The app shows its licence.** The **About and licences** screen (`src/app/licenses.tsx`, linked
-   from the home screen) shows:
+   from the Settings tab) shows:
    - that the app is GPL software and comes with no warranty
    - where the source code is
    - credits for Stockfish and the chess pieces
@@ -45,7 +45,7 @@ before each preview is published. It fails when:
 - The Stockfish files or the piece artwork change without `src/legal/components.json` being updated.
 - The licence list shown in the app (`src/legal/notices.json`) no longer matches the installed packages,
   or a package's licence text is missing.
-- The About and licences screen is missing or no longer linked from the home screen.
+- The About and licences screen is missing or no longer linked from the Settings tab.
 
 ## What to do when…
 
@@ -78,6 +78,9 @@ Giving the app to anyone counts as distributing it. Beta testers count too.
 - [ ] App Store only: consider a custom licence agreement in App Store Connect saying the app is
       licensed under the GPL, instead of Apple's standard one. Decide this before the first release (see
       the open question below).
+- [ ] If the release imports games from Chess.com: written permission from Chess.com is on file, and
+      the import can be switched off. Never use their names, logos, colours, sounds or "Game Review"
+      wording, and say the app is not affiliated with Chess.com (the README and Settings tab do).
 
 ## Open question for the owner
 
