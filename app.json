@@ -26,7 +26,8 @@
     "scheme": "openingforge",
     "backgroundColor": "#161512",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-status-bar"
     ],
     "runtimeVersion": "exposdk:58.0.0",
     "platforms": [
