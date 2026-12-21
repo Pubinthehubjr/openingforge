@@ -34,7 +34,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "licenses:check": "node scripts/licenses.mjs check",
+    "licenses:generate": "node scripts/licenses.mjs generate"
   },
   "private": true,
   "license": "GPL-3.0-or-later"

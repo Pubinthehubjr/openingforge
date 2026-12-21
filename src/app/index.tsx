@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +30,15 @@ export default function Home() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable onPress={() => router.push('/licenses')} hitSlop={10} accessibilityLabel="About and licences">
+              <Text style={styles.headerLink}>About</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <FlatList
         data={repertoires}
         keyExtractor={(r) => r.id}
@@ -142,6 +151,7 @@ const styles = StyleSheet.create({
   newBtn: { marginTop: 4, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' },
   emptyBox: { padding: 20, gap: 8, alignItems: 'center' },
   emptyTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  headerLink: { color: colors.accent, fontSize: 16 },
   hint: { color: colors.muted, fontSize: 12, textAlign: 'center', paddingBottom: 8 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
   dialog: { backgroundColor: colors.card, borderRadius: 14, padding: 18, gap: 10 },

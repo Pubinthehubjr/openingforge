@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Stockfish.js (Stockfish 19, lite single-threaded build)",
+    "version": "19.0.1",
+    "license": "GPL-3.0",
+    "copyright": "Chess.com, LLC and Nathan Rugg (Stockfish.js); T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other Stockfish contributors (Stockfish); NNUE network nn-61e7af4bb97d by Chris Bao (sscg13)",
+    "homepage": "https://stockfishchess.org",
+    "source": "npm package stockfish@19.0.1, files bin/stockfish-19-lite-single.js and bin/stockfish-19-lite-single.wasm, unmodified. Source code: https://github.com/nmrugg/stockfish.js and https://github.com/official-stockfish/Stockfish",
+    "licenseFile": "assets/engine/STOCKFISH-COPYING.txt",
+    "files": {
+      "assets/engine/stockfish.wasm": "ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de",
+      "src/engine/stockfishWorkerSource.ts": "d391f5688a0cbf855b46baa28e6d937dc970deb6ee6a427f75692bc7ae7fad8c"
+    }
+  },
+  {
+    "name": "cburnett chess pieces",
+    "version": "as published in chessground",
+    "license": "GPL-2.0-or-later",
+    "copyright": "Colin M.L. Burnett",
+    "homepage": "https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces",
+    "source": "SVG files from https://github.com/lichess-org/chessground, embedded in src/components/pieceSvgs.ts",
+    "licenseFile": "LICENSE",
+    "files": {
+      "src/components/pieceSvgs.ts": "e692693bebcb8ce6111294125a97ddd41b17f467d930a543c3518a799c5a63d8"
+    }
+  }
+]

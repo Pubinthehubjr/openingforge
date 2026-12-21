@@ -1,0 +1,33 @@
+name: Checks
+
+# Runs on every push and pull request, on any branch: type check, unit tests and the open-source
+# licence check (see OPEN_SOURCE.md). Needs no secrets.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Open-source licence check
+        run: npm run licenses:check

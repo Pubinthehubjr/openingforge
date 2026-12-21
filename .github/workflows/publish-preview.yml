@@ -41,10 +41,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Type check and tests
+      - name: Type check, tests and open-source licence check
         run: |
           npx tsc --noEmit
           npm test
+          npm run licenses:check
 
       - name: Link EAS project
         run: |

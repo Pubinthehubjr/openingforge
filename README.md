@@ -50,7 +50,9 @@ Use EAS Build and Submit (`npx eas-cli@latest build`, then `submit`). An Apple D
 ## Licence
 
 GPL-3.0-or-later. The app bundles Stockfish.js (GPLv3) and the cburnett piece set (GPLv2+), so the
-source code of any published version must be made available under the GPL.
+source code of any published version must be made available under the GPL. See
+[OPEN_SOURCE.md](OPEN_SOURCE.md) for the rules this project follows and the release checklist;
+`npm run licenses:check` enforces them on every push.
 
 Credits: [Stockfish](https://stockfishchess.org), [Stockfish.js](https://github.com/nmrugg/stockfish.js)
 by Nathan Rugg, [chess.js](https://github.com/jhlywa/chess.js), piece artwork by Colin M.L. Burnett.

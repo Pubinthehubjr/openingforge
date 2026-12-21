@@ -33,6 +33,9 @@
     "platforms": [
       "ios",
       "android"
-    ]
+    ],
+    "extra": {
+      "sourceCodeUrl": "https://github.com/Pubinthehubjr/openingforge"
+    }
   }
 }

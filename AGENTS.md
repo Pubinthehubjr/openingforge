@@ -39,3 +39,22 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Open source licence rules (always)
+
+The app ships Stockfish (GPLv3), so the whole app is GPL-3.0-or-later and will be sold on the App Store
+and Google Play. The owner relies on you to keep it compliant. Read `OPEN_SOURCE.md` for the rules.
+
+- Run `npm run licenses:check` before declaring any task done, with typecheck and tests.
+- After adding, removing or updating a dependency, run `npm run licenses:generate` and commit
+  `src/legal/notices.json` with the change.
+- Never add code, assets or libraries whose licence is not GPL-3.0 compatible (no proprietary SDKs,
+  "non-commercial" licences or GPL-2.0-only code) without asking the owner first and explaining why.
+- Anything copied into the repo (not installed from npm) goes into `src/legal/components.json`.
+- Keep the About and licences screen (`src/app/licenses.tsx`) linked from the home screen. Paywalls must
+  never hide it.
+- Never commit secrets: the repository will become public.
+- Before any build goes to anyone else (TestFlight, Play testing, store release), walk the owner
+  through the release checklist in `OPEN_SOURCE.md`.
+- At the start of a session, check the review log at the end of `OPEN_SOURCE.md`. If the last review is
+  more than 3 months old, tell the owner and offer to do the review.
