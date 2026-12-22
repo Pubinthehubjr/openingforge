@@ -47,10 +47,16 @@ async function* download(url, connections, stats) {
   const size = Number(head.headers.get('content-length'));
   const pieces = Math.ceil(size / PIECE);
   const getPiece = async (i) => {
+    let slowDowns = 0;
     for (let attempt = 1; ; attempt++) {
       try {
         const start = i * PIECE, end = Math.min(size, start + PIECE) - 1;
         const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Range: `bytes=${start}-${end}` } });
+        if (res.status === 429 || res.status === 503) {
+          // Lichess asks us to slow down: wait as long as it says (or a minute), without using up a retry.
+          const wait = Number(res.headers.get('retry-after')) || 60;
+          if (++slowDowns <= 30) { attempt--; await new Promise((r) => setTimeout(r, wait * 1000)); continue; }
+        }
         if (res.status !== 206) throw new Error(`HTTP ${res.status}`);
         const buf = Buffer.from(await res.arrayBuffer());
         if (buf.length !== end - start + 1) throw new Error('short piece');
