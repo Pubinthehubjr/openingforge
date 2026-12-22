@@ -15,7 +15,7 @@ const SOURCE_URL: string = Constants.expoConfig?.extra?.sourceCodeUrl ?? '';
 const VERSION = Constants.expoConfig?.version ?? '';
 
 function bookDetail(s: BookState): string {
-  if (s.kind === 'ready') return `${Math.round(s.bytes / 1e6)} MB`;
+  if (s.kind === 'ready') return s.updating ? `Updating ${s.updating.total ? Math.round((100 * s.updating.written) / s.updating.total) : 0}%` : s.update ? 'Update available' : `${Math.round(s.bytes / 1e6)} MB`;
   if (s.kind === 'downloading') return `${s.total ? Math.round((100 * s.written) / s.total) : 0}%`;
   if (s.kind === 'none') return 'Not downloaded';
   return '';

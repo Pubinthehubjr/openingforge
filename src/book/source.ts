@@ -40,6 +40,23 @@ export interface BookManifest {
   built: string;
 }
 
+/**
+ * Whether a published book is a different one from the book on the phone: a newer build, with more
+ * games or another threshold. Compares what both describe, so it works for books downloaded before the
+ * app kept their descriptions.
+ */
+export function isDifferentBook(
+  have: { positions: number; minGames: number; sourceGames: number; months: number },
+  published: BookManifest,
+): boolean {
+  return (
+    have.positions !== published.positions ||
+    have.minGames !== published.minGames ||
+    have.sourceGames !== published.sourceGames ||
+    have.months !== published.months
+  );
+}
+
 /** Checks a downloaded book.json. Throws with a readable message if it is not one this app can use. */
 export function parseManifest(value: unknown): BookManifest {
   const m = value as Partial<BookManifest> | null;

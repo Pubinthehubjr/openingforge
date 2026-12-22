@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { Chess } from 'chess.js';
 import { AppBook, BookError, BookMove, ByteSource } from '../src/book/appBook';
 import { fenHash, moveToUci } from '../src/book/hash';
-import { bookBaseUrl, parseManifest } from '../src/book/source';
+import { bookBaseUrl, isDifferentBook, parseManifest } from '../src/book/source';
 // The board the book is built with. The app's fingerprints must match it exactly.
 import { Board, encodeMove, squareIndex } from '../scripts/book/board.mjs';
 
@@ -171,4 +171,12 @@ test('book descriptions are checked before downloading', () => {
   assert.throws(() => parseManifest({ ...ok, version: 2 }), /newer version/);
   assert.throws(() => parseManifest({ ...ok, file: '../secret' }));
   assert.throws(() => parseManifest({ ...ok, bytes: 0 }));
+});
+
+test('a published book counts as new when it describes a different book', () => {
+  const have = { positions: 2269347, minGames: 98, sourceGames: 234521685, months: 4 };
+  const published = parseManifest({ format: 'OFAPP1', version: 1, file: 'book-2026-11.ofb', bytes: 194334945, ...have });
+  assert.equal(isDifferentBook(have, published), false);
+  assert.equal(isDifferentBook(have, { ...published, sourceGames: 350000000, months: 6, positions: 2300000, minGames: 150 }), true);
+  assert.equal(isDifferentBook(have, { ...published, minGames: 120 }), true);
 });

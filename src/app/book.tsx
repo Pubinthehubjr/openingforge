@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ProgressBar } from '../components/ui';
 import { BookMove } from '../book/appBook';
-import { cancelDownload, deleteBook, downloadBook, getBook, refreshBook, useBookState } from '../book/bookStore';
+import { cancelDownload, deleteBook, downloadBook, getBook, refreshBook, updateBook, useBookState } from '../book/bookStore';
 import { colors, radius, space, type } from '../theme';
 
 const mb = (bytes: number) => `${Math.round(bytes / 1e6)} MB`;
@@ -12,7 +12,7 @@ const millions = (n: number) => `${(n / 1e6).toFixed(1)} million`;
 const pct = (part: number, whole: number) => (whole ? `${Math.round((100 * part) / whole)}%` : '–');
 
 /** The most played first moves, as proof the book works: "1. e4  62%  (strong players 53%)". */
-function FirstMoves() {
+function FirstMoves({ version }: { version: unknown }) {
   const rows = useMemo(() => {
     const book = getBook();
     const start = new Chess();
@@ -22,7 +22,9 @@ function FirstMoves() {
       const san = new Chess().move({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4) }).san;
       return { san, all: pct(m.all.games, all), strong: pct(m.strong.games, strong) };
     });
-  }, []);
+    // `version` changes when an updated book replaces the old one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
   if (!rows.length) return null;
   return (
     <View style={styles.table}>
@@ -49,6 +51,12 @@ export default function BookScreen() {
     Alert.alert('Download the opening book?', `It is ${mb(bytes)}, so Wi-Fi is best. Keep the app open until it finishes.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Download', onPress: () => void downloadBook() },
+    ]);
+
+  const confirmUpdate = (bytes: number) =>
+    Alert.alert('Update the opening book?', `It is ${mb(bytes)}, so Wi-Fi is best. Keep the app open until it finishes.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Update', onPress: () => void updateBook() },
     ]);
 
   const confirmDelete = (bytes: number) =>
@@ -109,7 +117,29 @@ export default function BookScreen() {
                 {s.info.months > 1 ? ` over ${s.info.months} months` : ''}. A position is included once {s.info.minGames}{' '}
                 games reached it. Uses {mb(s.bytes)} on this phone.
               </Text>
-              <FirstMoves />
+              {s.update ? (
+                <View style={styles.update}>
+                  <Text style={type.headline}>A newer book is available</Text>
+                  <Text style={styles.muted}>
+                    {millions(s.update.positions)} positions from {millions(s.update.sourceGames)} games
+                    {s.update.months > 1 ? ` over ${s.update.months} months` : ''}. Download size {mb(s.update.bytes)}. Your
+                    current book keeps working until the new one is ready.
+                  </Text>
+                  {s.updateError ? <Text style={styles.error}>{s.updateError}</Text> : null}
+                  {s.updating ? (
+                    <>
+                      <ProgressBar value={s.updating.total ? s.updating.written / s.updating.total : 0} />
+                      <Text style={styles.muted}>
+                        {mb(s.updating.written)} of {mb(s.updating.total)} · {pct(s.updating.written, s.updating.total)}
+                      </Text>
+                      <Button title="Cancel update" kind="secondary" onPress={cancelDownload} />
+                    </>
+                  ) : (
+                    <Button title={`Update (${mb(s.update.bytes)})`} onPress={() => confirmUpdate(s.update!.bytes)} />
+                  )}
+                </View>
+              ) : null}
+              <FirstMoves version={s.info} />
               <Button title="Delete opening book" kind="secondary" onPress={() => confirmDelete(s.bytes)} />
             </>
           ) : null}
@@ -131,6 +161,7 @@ const styles = StyleSheet.create({
   muted: { ...type.callout },
   error: { ...type.callout, color: colors.bad },
   note: { ...type.callout, fontSize: 13, color: colors.faint, marginHorizontal: space.xs },
+  update: { backgroundColor: colors.bg, borderRadius: radius.sm, padding: space.md, gap: space.sm, borderWidth: 1, borderColor: colors.accent },
   table: { backgroundColor: colors.bg, borderRadius: radius.sm, padding: space.md, gap: space.xs },
   tr: { flexDirection: 'row' },
   th: { ...type.caption, flex: 1, textAlign: 'right' },
