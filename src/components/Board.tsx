@@ -1,10 +1,12 @@
 import { Chess, Square } from 'chess.js';
-import React, { memo, useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { memo, useMemo, useRef, useState } from 'react';
+import { Animated, GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Line, Marker, Path, SvgXml } from 'react-native-svg';
 import { MoveInput, Side } from '../lib/repertoire';
 import { colors } from '../theme';
+import { squareAt, squareFromPoint } from '../lib/boardGeometry';
 import { PIECE_SVGS } from './pieceSvgs';
+import { useScrollLock } from './ScrollLock';
 
 const FILES = 'abcdefgh';
 
@@ -28,12 +30,6 @@ interface Props {
   coordinates?: boolean;
 }
 
-function squareAt(row: number, col: number, orientation: Side): string {
-  const file = orientation === 'w' ? col : 7 - col;
-  const rank = orientation === 'w' ? 7 - row : row;
-  return FILES[file] + (rank + 1);
-}
-
 function centerOf(square: string, cell: number, orientation: Side) {
   const file = FILES.indexOf(square[0]);
   const rank = parseInt(square[1], 10) - 1;
@@ -42,21 +38,40 @@ function centerOf(square: string, cell: number, orientation: Side) {
   return { x: col * cell + cell / 2, y: row * cell + cell / 2 };
 }
 
+/** How far a finger moves (in squares) before a touch counts as a drag rather than a tap. */
+const DRAG_START = 0.15;
+
 function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, marks, coordinates = true }: Props) {
   const cell = size / 8;
   const chess = useMemo(() => new Chess(fen), [fen]);
   const [selected, setSelected] = useState<string | null>(null);
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null);
+  // Dragging: the piece's square, and the square under the finger.
+  const [drag, setDrag] = useState<{ from: string; over: string | null } | null>(null);
+  const dragPos = useRef(new Animated.ValueXY()).current;
+  const touch = useRef<{ x: number; y: number; sq: string | null; dragging: boolean } | null>(null);
+  const lockScroll = useScrollLock();
   const [prevFen, setPrevFen] = useState(fen);
   if (prevFen !== fen) {
     setPrevFen(fen);
     setSelected(null);
+    setDrag(null);
   }
 
   const targets = useMemo(() => {
     if (!selected) return new Set<string>();
     return new Set(chess.moves({ square: selected as Square, verbose: true }).map((m) => m.to as string));
   }, [chess, selected]);
+
+  /** Plays a move from one square to another if it is legal, asking for the piece on promotion. */
+  const tryMove = (from: string, to: string): boolean => {
+    const legal = chess.moves({ square: from as Square, verbose: true }).some((m) => m.to === to);
+    if (!legal || !onMove) return false;
+    const moving = chess.get(from as Square);
+    if (moving?.type === 'p' && (to[1] === '8' || to[1] === '1')) setPromo({ from, to });
+    else onMove({ from, to });
+    return true;
+  };
 
   const onPress = (sq: string) => {
     if (!onMove) return;
@@ -79,6 +94,59 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
     }
   };
 
+  // One touch area over the whole board handles taps and drags, so the page does not scroll under it.
+  const point = (e: GestureResponderEvent) => ({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
+  const ownPiece = (sq: string | null) => {
+    const p = sq ? chess.get(sq as Square) : undefined;
+    return !!p && p.color === chess.turn();
+  };
+  const responder = onMove
+    ? {
+        onStartShouldSetResponder: () => true,
+        onMoveShouldSetResponder: () => true,
+        onResponderTerminationRequest: () => false,
+        onTouchStart: () => lockScroll(true),
+        onResponderGrant: (e: GestureResponderEvent) => {
+          lockScroll(true);
+          const { x, y } = point(e);
+          touch.current = { x, y, sq: squareFromPoint(x, y, cell, orientation), dragging: false };
+        },
+        onResponderMove: (e: GestureResponderEvent) => {
+          const t = touch.current;
+          if (!t) return;
+          const { x, y } = point(e);
+          if (!t.dragging) {
+            if (Math.hypot(x - t.x, y - t.y) < cell * DRAG_START || !ownPiece(t.sq)) return;
+            t.dragging = true;
+            setSelected(t.sq);
+          }
+          dragPos.setValue({ x: x - cell * 0.6, y: y - cell * 1.1 });
+          const over = squareFromPoint(x, y, cell, orientation);
+          setDrag((d) => (d && d.over === over ? d : { from: t.sq!, over }));
+        },
+        onResponderRelease: (e: GestureResponderEvent) => {
+          lockScroll(false);
+          const t = touch.current;
+          touch.current = null;
+          if (!t) return;
+          if (t.dragging) {
+            const { x, y } = point(e);
+            const to = squareFromPoint(x, y, cell, orientation);
+            setDrag(null);
+            if (to && to !== t.sq && tryMove(t.sq!, to)) setSelected(null);
+            // Dropped back on its square or somewhere illegal: the piece stays, still selected.
+            return;
+          }
+          if (t.sq) onPress(t.sq);
+        },
+        onResponderTerminate: () => {
+          lockScroll(false);
+          touch.current = null;
+          setDrag(null);
+        },
+      }
+    : {};
+
   const squares = [];
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
@@ -86,11 +154,13 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
       const light = (row + col) % 2 === 0;
       const piece = chess.get(sq as Square);
       const isLast = lastMove && (lastMove.from === sq || lastMove.to === sq);
-      const tint = marks?.[sq] ?? (sq === selected ? colors.selected : isLast ? colors.lastMove : undefined);
+      const tint =
+        marks?.[sq] ??
+        (sq === selected || (drag && drag.over === sq && targets.has(sq)) ? colors.selected : isLast ? colors.lastMove : undefined);
+      const lifted = drag?.from === sq;
       squares.push(
-        <Pressable
+        <View
           key={sq}
-          onPress={() => onPress(sq)}
           style={{
             position: 'absolute',
             left: col * cell,
@@ -102,7 +172,7 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
         >
           {tint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} /> : null}
           {piece ? (
-            <View pointerEvents="none">
+            <View pointerEvents="none" style={lifted ? { opacity: 0.3 } : undefined}>
               <SvgXml xml={PIECE_SVGS[piece.color + piece.type]} width={cell} height={cell} />
             </View>
           ) : null}
@@ -134,16 +204,20 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
               {sq[0]}
             </Text>
           ) : null}
-        </Pressable>,
+        </View>,
       );
     }
   }
 
   const promoColor = chess.turn();
 
+  const dragged = drag ? chess.get(drag.from as Square) : undefined;
+
   return (
-    <View style={{ width: size, height: size }}>
-      {squares}
+    <View style={{ width: size, height: size }} {...responder}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {squares}
+      </View>
       {arrows && arrows.length > 0 ? (
         <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
           <Defs>
@@ -176,6 +250,14 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
             );
           })}
         </Svg>
+      ) : null}
+      {dragged ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: 0, top: 0, transform: dragPos.getTranslateTransform() }}
+        >
+          <SvgXml xml={PIECE_SVGS[dragged.color + dragged.type]} width={cell * 1.2} height={cell * 1.2} />
+        </Animated.View>
       ) : null}
       <Modal transparent visible={!!promo} animationType="fade" onRequestClose={() => setPromo(null)}>
         <Pressable style={styles.promoBackdrop} onPress={() => setPromo(null)}>

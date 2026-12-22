@@ -4,7 +4,6 @@ import {
   Alert,
   Modal,
   Pressable,
-  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -16,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PathStep } from '../../book/bookView';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { BookPanel } from '../../components/BookPanel';
+import { LockableScrollView } from '../../components/ScrollLock';
 import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
 import { Analysis } from '../../engine/EngineProvider';
@@ -225,7 +225,7 @@ export default function RepertoireEditor() {
           ),
         }}
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+      <LockableScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={{ alignItems: 'center' }}>
           <Board
             fen={fen}
@@ -326,7 +326,7 @@ export default function RepertoireEditor() {
           />
           <Small label="Export PGN" onPress={() => Share.share({ message: exportPgn(treeRep) })} />
         </View>
-      </ScrollView>
+      </LockableScrollView>
 
       <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
         <View style={styles.backdrop}>

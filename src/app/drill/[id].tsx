@@ -1,10 +1,11 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { EnginePanel } from '../../components/EnginePanel';
+import { LockableScrollView } from '../../components/ScrollLock';
 import { Chess } from 'chess.js';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupView, parseKey } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
@@ -180,7 +181,7 @@ export default function Drill() {
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ title: `Drill: ${title}` }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+      <LockableScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.statusRow}>
           <Text style={styles.muted}>{practice ? 'Practice (nothing due)' : `${due} due`}</Text>
           <Text style={styles.muted}>
@@ -243,7 +244,7 @@ export default function Drill() {
             </View>
           </>
         ) : null}
-      </ScrollView>
+      </LockableScrollView>
     </SafeAreaView>
   );
 }

@@ -7,6 +7,7 @@ import { getBook, useBookState } from '../../book/bookStore';
 import { formatOneIn } from '../../book/bookView';
 import { Board, uciToMove } from '../../components/Board';
 import { RatingSlider } from '../../components/RatingSlider';
+import { LockableScrollView } from '../../components/ScrollLock';
 import { Button, Card, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { useEngine } from '../../engine/EngineProvider';
 import { SIDE_IDS, SIDE_NAMES, groupStart, openingGroups } from '../../lib/groups';
@@ -252,7 +253,7 @@ function GameView({
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <LockableScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         <View style={styles.gameHead}>
           <SideDot side={game.side} />
           <Text style={[type.headline, { flex: 1 }]} numberOfLines={1}>
@@ -317,7 +318,7 @@ function GameView({
             </>
           )}
         </View>
-      </ScrollView>
+      </LockableScrollView>
     </SafeAreaView>
   );
 }
