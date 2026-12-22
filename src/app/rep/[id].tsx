@@ -13,7 +13,9 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PathStep } from '../../book/bookView';
 import { Arrow, Board, uciToMove } from '../../components/Board';
+import { BookPanel } from '../../components/BookPanel';
 import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
 import { Analysis } from '../../engine/EngineProvider';
@@ -34,6 +36,7 @@ import {
 import {
   MoveInput,
   Repertoire,
+  START_FEN,
   deleteNode,
   moveLabel,
   exportPgn,
@@ -133,6 +136,11 @@ export default function RepertoireEditor() {
 
   const current = line.cursor > 0 ? line.entries[line.cursor - 1] : null;
   const lastMove = useMemo(() => (current ? uciToMove(current.uci) : null), [current]);
+  // The line from the start to the board position, for the opening book.
+  const bookPath = useMemo((): PathStep[] => {
+    const fens = [START_FEN, ...line.entries.slice(0, line.cursor).map((e) => e.fen)];
+    return fens.map((f, i) => ({ fen: f, uci: line.entries[i]?.uci && i < line.cursor ? line.entries[i].uci : undefined }));
+  }, [line]);
 
   if (!rep) {
     return (
@@ -168,6 +176,8 @@ export default function RepertoireEditor() {
   const userAlternatives =
     !!node && node.children.length > 1 && node.children.every((c) => isUserMove(rep, c));
   const firstUnsaved = line.entries.findIndex((e) => !e.savedId);
+  const known = new Set((savedId ? rep.nodes[savedId]?.children ?? [] : []).map((c) => rep.nodes[c]?.uci));
+  const playUci = (uci: string) => play({ ...uciToMove(uci), promotion: uci[4] });
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
@@ -202,12 +212,16 @@ export default function RepertoireEditor() {
         </View>
 
         <View style={styles.section}>
+          <BookPanel path={bookPath} userSide={rep.side} known={known} onPlay={playUci} />
+        </View>
+
+        <View style={styles.section}>
           <EnginePanel
             fen={fen}
             enabled={engineOn}
             onToggle={() => setEngineOn((v) => !v)}
             onAnalysis={onAnalysis}
-            onPlayLine={(uci) => play({ ...uciToMove(uci), promotion: uci[4] })}
+            onPlayLine={playUci}
           />
         </View>
 
