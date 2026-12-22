@@ -1,5 +1,5 @@
 import { Stack, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -19,6 +19,8 @@ import { BookPanel } from '../../components/BookPanel';
 import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
 import { Analysis } from '../../engine/EngineProvider';
+import { SIDE_IDS, SIDE_NAMES, findGroup, groupStart, groupViewWith, parseKey } from '../../lib/groups';
+import { familyOf, lineOpening } from '../../lib/openings';
 import {
   EMPTY_LINE,
   EditorLine,
@@ -50,8 +52,11 @@ import { colors } from '../../theme';
 
 export default function RepertoireEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { get, update } = useRepertoires();
-  const rep = get(id);
+  const { get, update, loaded } = useRepertoires();
+  // "w" or "b" is a new line from the start; "w:Italian Game" opens that opening's lines.
+  const key = parseKey(id ?? '');
+  const rep = key ? get(SIDE_IDS[key.side]) : undefined;
+  const group = useMemo(() => (rep && key?.name ? findGroup(rep, key.name) : undefined), [rep, key?.name]);
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
@@ -61,6 +66,14 @@ export default function RepertoireEditor() {
   const [bestArrow, setBestArrow] = useState<Arrow | null>(null);
   const [dialog, setDialog] = useState<null | 'comment' | 'import'>(null);
   const [draft, setDraft] = useState('');
+
+  // Open a group where its lines part ways, once the repertoires have loaded.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !loaded || !rep) return;
+    opened.current = true;
+    if (group) setLine(lineToNode(rep, groupStart(rep, group)));
+  }, [loaded, rep, group]);
 
   const fen = fenAt(line);
   const savedId = savedIdAt(line);
@@ -134,6 +147,15 @@ export default function RepertoireEditor() {
     ]);
   });
 
+  // The opening of the line on the board, named as you play.
+  const opening = useMemo(() => lineOpening(line.entries.slice(0, line.cursor).map((e) => e.fen)), [line]);
+  // The move list shows this opening's lines, plus the line being edited.
+  const treeRep = useMemo(() => {
+    if (!rep || !group) return rep;
+    const onLine = line.entries.map((e) => e.savedId).filter((x): x is string => !!x);
+    return groupViewWith(rep, group, onLine);
+  }, [rep, group, line]);
+
   const current = line.cursor > 0 ? line.entries[line.cursor - 1] : null;
   const lastMove = useMemo(() => (current ? uciToMove(current.uci) : null), [current]);
   // The line from the start to the board position, for the opening book.
@@ -142,7 +164,7 @@ export default function RepertoireEditor() {
     return fens.map((f, i) => ({ fen: f, uci: line.entries[i]?.uci && i < line.cursor ? line.entries[i].uci : undefined }));
   }, [line]);
 
-  if (!rep) {
+  if (!rep || !treeRep) {
     return (
       <View style={styles.screen}>
         <Text style={styles.muted}>This repertoire no longer exists.</Text>
@@ -183,9 +205,9 @@ export default function RepertoireEditor() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen
         options={{
-          title: rep.name,
+          title: opening ? familyOf(opening) : group?.name ?? `New ${SIDE_NAMES[rep.side]} line`,
           headerRight: () => (
-            <Pressable onPress={() => router.push(`/drill/${rep.id}`)} hitSlop={8}>
+            <Pressable onPress={() => router.push(`/drill/${encodeURIComponent(id ?? '')}`)} hitSlop={8}>
               <Text style={{ color: colors.accent, fontWeight: '700' }}>Drill</Text>
             </Pressable>
           ),
@@ -202,6 +224,10 @@ export default function RepertoireEditor() {
             arrows={engineOn && bestArrow ? [bestArrow] : []}
           />
         </View>
+
+        <Text style={styles.opening} numberOfLines={1}>
+          {opening ?? (line.cursor === 0 ? `${SIDE_NAMES[rep.side]} · play the first move` : 'No opening name yet')}
+        </Text>
 
         <View style={styles.controls}>
           <Ctrl label="⏮" onPress={() => setLine((l) => ({ ...l, cursor: 0 }))} disabled={line.cursor === 0} />
@@ -258,7 +284,7 @@ export default function RepertoireEditor() {
         ) : null}
 
         <View style={[styles.section, styles.card]}>
-          <MoveTree rep={rep} currentId={savedId ?? ''} onSelect={goTo} />
+          <MoveTree rep={treeRep} currentId={savedId ?? ''} onSelect={goTo} />
           {firstUnsaved !== -1 ? (
             <Text style={styles.unsavedLine}>
               Unsaved:{' '}
@@ -286,7 +312,7 @@ export default function RepertoireEditor() {
               setDialog('import');
             }}
           />
-          <Small label="Export PGN" onPress={() => Share.share({ message: exportPgn(rep) })} />
+          <Small label="Export PGN" onPress={() => Share.share({ message: exportPgn(treeRep) })} />
         </View>
       </ScrollView>
 
@@ -370,6 +396,7 @@ function Small({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  opening: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 8, marginHorizontal: 12 },
   controls: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8, paddingHorizontal: 12 },
   ctrl: { backgroundColor: colors.card, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 16 },
   ctrlText: { color: colors.text, fontSize: 18 },

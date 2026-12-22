@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Board } from '../../components/Board';
-import { NewRepertoireSheet } from '../../components/NewRepertoireSheet';
+import { AddLineSheet } from '../../components/AddLineSheet';
 import { Badge, Button, Card, Icon, ProgressBar, ScreenTitle, icons } from '../../components/ui';
-import { Repertoire, countUserMoves } from '../../lib/repertoire';
+import { OpeningGroup, SIDE_IDS, deleteGroup, openingGroups } from '../../lib/groups';
+import { countUserMoves } from '../../lib/repertoire';
 import { dueCount, nextDueLabel } from '../../lib/srs';
 import { learnedCount, mainLineFen } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
@@ -14,54 +15,64 @@ import { colors, radius, space, type } from '../../theme';
 const PREVIEW = 92;
 
 export default function Repertoires() {
-  const { repertoires, loaded, remove } = useRepertoires();
+  const { repertoires, loaded, update } = useRepertoires();
   const [creating, setCreating] = useState(false);
+  const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
 
-  const confirmDelete = (rep: Repertoire) => {
-    Alert.alert('Delete repertoire?', `"${rep.name}" and all its lines will be removed.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => remove(rep.id) },
-    ]);
+  const confirmDelete = ({ group }: OpeningGroup) => {
+    const n = group.leaves.length;
+    Alert.alert(
+      `Delete ${group.name}?`,
+      `Its ${n === 1 ? 'line' : `${n} lines`} will be removed. Moves your other openings also use are kept.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => update(SIDE_IDS[group.side], (r) => deleteGroup(r, group.name)) },
+      ],
+    );
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <FlatList
-        data={repertoires}
-        keyExtractor={(r) => r.id}
+        data={groups}
+        keyExtractor={(g) => g.key}
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         ListHeaderComponent={
           <ScreenTitle
             title="Repertoires"
-            subtitle={repertoires.length > 0 ? 'Tap to edit · long-press to delete' : undefined}
-            action={{ icon: icons.add, label: 'New repertoire', onPress: () => setCreating(true) }}
+            subtitle={groups.length > 0 ? 'Grouped by opening · long-press to delete' : undefined}
+            action={{ icon: icons.add, label: 'Add a line', onPress: () => setCreating(true) }}
           />
         }
         ListEmptyComponent={
           loaded ? (
             <Card style={styles.empty}>
-              <Text style={type.title}>No repertoires yet</Text>
+              <Text style={type.title}>No lines yet</Text>
               <Text style={[type.callout, { textAlign: 'center' }]}>
-                Make one for each opening you play, as White or as Black. You can also import lines from a PGN file.
+                Play the moves you want to know, as White or as Black. OpeningForge names each opening and groups your lines
+                for you.
               </Text>
-              <Button title="New repertoire" icon={icons.add} onPress={() => setCreating(true)} style={{ alignSelf: 'stretch' }} />
+              <Button title="Add a line" icon={icons.add} onPress={() => setCreating(true)} style={{ alignSelf: 'stretch' }} />
             </Card>
           ) : undefined
         }
-        renderItem={({ item }) => <RepertoireCard rep={item} onLongPress={() => confirmDelete(item)} />}
+        renderItem={({ item }) => <GroupCard item={item} onLongPress={() => confirmDelete(item)} />}
       />
-      <NewRepertoireSheet visible={creating} onClose={() => setCreating(false)} />
+      <AddLineSheet visible={creating} onClose={() => setCreating(false)} />
     </SafeAreaView>
   );
 }
 
-function RepertoireCard({ rep, onLongPress }: { rep: Repertoire; onLongPress: () => void }) {
+function GroupCard({ item, onLongPress }: { item: OpeningGroup; onLongPress: () => void }) {
+  const rep = item.view;
+  const href = encodeURIComponent(item.key);
+  const lines = item.group.leaves.length;
   const total = countUserMoves(rep);
   const due = dueCount(rep);
   const learned = learnedCount(rep);
   return (
-    <Card onPress={() => router.push(`/rep/${rep.id}`)} onLongPress={onLongPress} style={styles.card}>
+    <Card onPress={() => router.push(`/rep/${href}`)} onLongPress={onLongPress} style={styles.card}>
       <View style={styles.preview} pointerEvents="none">
         <Board fen={mainLineFen(rep)} size={PREVIEW} orientation={rep.side} coordinates={false} />
       </View>
@@ -70,7 +81,7 @@ function RepertoireCard({ rep, onLongPress }: { rep: Repertoire; onLongPress: ()
           {rep.name}
         </Text>
         <Text style={type.callout}>
-          {rep.side === 'w' ? 'White' : 'Black'} · {total} {total === 1 ? 'move' : 'moves'}
+          {rep.side === 'w' ? 'White' : 'Black'} · {lines} {lines === 1 ? 'line' : 'lines'} · {total} {total === 1 ? 'move' : 'moves'}
         </Text>
         <View style={styles.meta}>
           {due > 0 ? <Badge label={`${due} due`} /> : <Text style={styles.next}>{nextDueLabel(rep)}</Text>}
@@ -83,7 +94,7 @@ function RepertoireCard({ rep, onLongPress }: { rep: Repertoire; onLongPress: ()
             accessibilityRole="button"
             accessibilityLabel={`Drill ${rep.name}`}
             disabled={total === 0}
-            onPress={() => router.push(`/drill/${rep.id}`)}
+            onPress={() => router.push(`/drill/${href}`)}
             hitSlop={8}
             style={({ pressed }) => [styles.drill, total === 0 && { opacity: 0.35 }, pressed && { opacity: 0.7 }]}
           >

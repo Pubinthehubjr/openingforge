@@ -1,12 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Repertoire } from './repertoire';
+import { SIDE_IDS, emptySide, mergeBySide } from './groups';
+import { Repertoire, Side } from './repertoire';
 
 const STORAGE_KEY = 'openingforge:repertoires:v1';
 
+/**
+ * The user's lines: one repertoire per side, ids "w" and "b" (see lib/groups.ts). Repertoires saved by
+ * earlier versions, one per opening, are merged into those when they are loaded or restored.
+ */
 interface StoreValue {
   loaded: boolean;
   repertoires: Repertoire[];
+  /** A repertoire by id. "w" and "b" always give one, empty until the first line is saved. */
   get: (id: string) => Repertoire | undefined;
   upsert: (rep: Repertoire) => void;
   update: (id: string, fn: (rep: Repertoire) => Repertoire) => void;
@@ -25,7 +31,7 @@ export function RepertoireStoreProvider({ children }: { children: React.ReactNod
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
-        if (raw) setRepertoires(JSON.parse(raw) as Repertoire[]);
+        if (raw) setRepertoires(mergeBySide(JSON.parse(raw) as Repertoire[]));
       })
       .catch((e) => console.warn('Could not load repertoires', e))
       .finally(() => setLoaded(true));
@@ -53,7 +59,11 @@ export function RepertoireStoreProvider({ children }: { children: React.ReactNod
   }, []);
 
   const update = useCallback((id: string, fn: (rep: Repertoire) => Repertoire) => {
-    setRepertoires((list) => list.map((r) => (r.id === id ? fn(r) : r)));
+    setRepertoires((list) => {
+      const side = sideOf(id);
+      if (side && !list.some((r) => r.id === id)) return [...list, fn(emptySide(side))];
+      return list.map((r) => (r.id === id ? fn(r) : r));
+    });
   }, []);
 
   const remove = useCallback((id: string) => {
@@ -61,14 +71,18 @@ export function RepertoireStoreProvider({ children }: { children: React.ReactNod
   }, []);
 
   const replaceAll = useCallback((list: Repertoire[]) => {
-    setRepertoires(list);
+    setRepertoires(mergeBySide(list));
   }, []);
 
   const value = useMemo<StoreValue>(
     () => ({
       loaded,
       repertoires,
-      get: (id) => repertoires.find((r) => r.id === id),
+      get: (id) => {
+        const found = repertoires.find((r) => r.id === id);
+        const side = sideOf(id);
+        return found ?? (side ? emptySide(side, 0) : undefined);
+      },
       upsert,
       update,
       remove,
@@ -78,6 +92,10 @@ export function RepertoireStoreProvider({ children }: { children: React.ReactNod
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+function sideOf(id: string): Side | null {
+  return id === SIDE_IDS.w ? 'w' : id === SIDE_IDS.b ? 'b' : null;
 }
 
 export function useRepertoires(): StoreValue {

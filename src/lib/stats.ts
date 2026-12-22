@@ -14,14 +14,18 @@ export interface TrainingSummary {
   minutes: number;
   learned: number;
   total: number;
-  /** Repertoires with moves due, most due first. */
+  /** Repertoires (or groups) with moves due, most due first. */
   dueRepertoires: { rep: Repertoire; due: number }[];
   /** Epoch ms of the next review when nothing is due, else null. */
   nextReview: number | null;
 }
 
-export function trainingSummary(reps: Repertoire[], now = Date.now()): TrainingSummary {
-  const dueRepertoires = reps
+/**
+ * Totals come from `reps`; `groups` (by default the same) are what "due" is listed by, such as the
+ * opening groups of each side, which can share moves.
+ */
+export function trainingSummary(reps: Repertoire[], now = Date.now(), groups: Repertoire[] = reps): TrainingSummary {
+  const dueRepertoires = groups
     .map((rep) => ({ rep, due: dueCount(rep, now) }))
     .filter((r) => r.due > 0)
     .sort((a, b) => b.due - a.due || a.rep.name.localeCompare(b.rep.name));

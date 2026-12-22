@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { EnginePanel } from '../../components/EnginePanel';
 import { Chess } from 'chess.js';
+import { SIDE_IDS, SIDE_NAMES, findGroup, groupView, parseKey } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
 import { dueCount, extendLine, nextDueLabel, pickDrillLine, recordDrillAnswer } from '../../lib/srs';
 import { useRepertoires } from '../../lib/store';
@@ -15,8 +16,23 @@ type Feedback = { kind: 'idle' } | { kind: 'right' } | { kind: 'wrong'; tried: s
 
 export default function Drill() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { get, update } = useRepertoires();
-  const rep = get(id);
+  const { get, update: updateSide } = useRepertoires();
+  // "w" drills every White line, "w:Italian Game" only that opening's lines.
+  const key = parseKey(id ?? '');
+  const sideId = key ? SIDE_IDS[key.side] : '';
+  const whole = key ? get(sideId) : undefined;
+  const rep = useMemo(() => {
+    if (!whole || !key) return undefined;
+    if (!key.name) return whole;
+    const g = findGroup(whole, key.name);
+    return g ? groupView(whole, g) : undefined;
+  }, [whole, key?.name]);
+  // Answers are recorded on the whole side, where the cards live.
+  const update = useCallback(
+    (_id: string, fn: Parameters<typeof updateSide>[1]) => updateSide(sideId, fn),
+    [updateSide, sideId],
+  );
+  const title = key ? key.name ?? `All ${SIDE_NAMES[key.side]} lines` : '';
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
@@ -124,10 +140,10 @@ export default function Drill() {
   if (line.length === 0) {
     return (
       <SafeAreaView style={[styles.screen, styles.center]}>
-        <Stack.Screen options={{ title: `Drill: ${rep.name}` }} />
+        <Stack.Screen options={{ title: `Drill: ${title}` }} />
         <Text style={styles.big}>Nothing to drill yet</Text>
         <Text style={styles.muted}>Add some moves to this repertoire first.</Text>
-        <Pressable style={[styles.btn, styles.primary]} onPress={() => router.replace(`/rep/${rep.id}`)}>
+        <Pressable style={[styles.btn, styles.primary]} onPress={() => router.replace(`/rep/${encodeURIComponent(id ?? '')}`)}>
           <Text style={styles.primaryText}>Edit lines</Text>
         </Pressable>
       </SafeAreaView>
@@ -163,7 +179,7 @@ export default function Drill() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <Stack.Screen options={{ title: `Drill: ${rep.name}` }} />
+      <Stack.Screen options={{ title: `Drill: ${title}` }} />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.statusRow}>
           <Text style={styles.muted}>{practice ? 'Practice (nothing due)' : `${due} due`}</Text>

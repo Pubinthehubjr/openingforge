@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { NewRepertoireSheet } from '../../components/NewRepertoireSheet';
+import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressBar, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
+import { openingGroups } from '../../lib/groups';
 import { countUserMoves } from '../../lib/repertoire';
 import { learnedCount, relativeTime, trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
@@ -16,7 +17,8 @@ function today(): string {
 export default function Train() {
   const { repertoires, loaded } = useRepertoires();
   const [creating, setCreating] = useState(false);
-  const summary = useMemo(() => trainingSummary(repertoires), [repertoires]);
+  const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
+  const summary = useMemo(() => trainingSummary(repertoires, Date.now(), groups.map((g) => g.view)), [repertoires, groups]);
   const progress = summary.total === 0 ? 0 : summary.learned / summary.total;
   const first = summary.dueRepertoires[0];
 
@@ -35,7 +37,7 @@ export default function Train() {
               Play the moves you want to know on the board. OpeningForge then quizzes you on them, bringing each move back just
               before you would forget it.
             </Text>
-            <Button title="New repertoire" icon={icons.add} onPress={() => setCreating(true)} style={{ marginTop: space.sm }} />
+            <Button title="Add your first line" icon={icons.add} onPress={() => setCreating(true)} style={{ marginTop: space.sm }} />
           </Card>
         ) : summary.due > 0 && first ? (
           <Card style={styles.hero}>
@@ -55,7 +57,7 @@ export default function Train() {
             <Button
               title={summary.dueRepertoires.length > 1 ? `Start with ${first.rep.name}` : 'Start training'}
               icon={icons.play}
-              onPress={() => router.push(`/drill/${first.rep.id}`)}
+              onPress={() => router.push(`/drill/${encodeURIComponent(first.rep.id)}`)}
             />
           </Card>
         ) : (
@@ -78,12 +80,12 @@ export default function Train() {
 
         {summary.dueRepertoires.length > 0 ? (
           <>
-            <SectionLabel>By repertoire</SectionLabel>
+            <SectionLabel>By opening</SectionLabel>
             <View style={{ gap: space.sm }}>
               {summary.dueRepertoires.map(({ rep, due }) => {
                 const total = countUserMoves(rep);
                 return (
-                  <Card key={rep.id} onPress={() => router.push(`/drill/${rep.id}`)} style={styles.repRow}>
+                  <Card key={rep.id} onPress={() => router.push(`/drill/${encodeURIComponent(rep.id)}`)} style={styles.repRow}>
                     <SideDot side={rep.side} />
                     <View style={{ flex: 1, gap: 6 }}>
                       <View style={styles.repHead}>
@@ -106,14 +108,14 @@ export default function Train() {
           <>
             <SectionLabel>Your progress</SectionLabel>
             <View style={styles.stats}>
-              <Stat value={repertoires.length} label={repertoires.length === 1 ? 'Repertoire' : 'Repertoires'} />
+              <Stat value={groups.length} label={groups.length === 1 ? 'Opening' : 'Openings'} />
               <Stat value={summary.learned} label="Learned" />
               <Stat value={summary.total} label="Moves" />
             </View>
           </>
         ) : null}
       </ScrollView>
-      <NewRepertoireSheet visible={creating} onClose={() => setCreating(false)} />
+      <AddLineSheet visible={creating} onClose={() => setCreating(false)} />
     </SafeAreaView>
   );
 }
