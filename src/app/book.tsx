@@ -114,7 +114,10 @@ export default function BookScreen() {
             </>
           ) : null}
         </View>
-        <Text style={styles.note}>Game data from the Lichess open database (database.lichess.org), public domain (CC0).</Text>
+        <Text style={styles.note}>
+          The book downloads from GitHub, which sees your device's internet address like any website. Game data from the
+          Lichess open database (database.lichess.org), public domain (CC0).
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );

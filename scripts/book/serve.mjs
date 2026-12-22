@@ -1,7 +1,7 @@
 // Serves an app book to phones on the same Wi-Fi during development, so the app's download can be
-// tried before the book is published. In development builds the app looks for it on the computer
-// running the dev server, at port 8090 (src/book/source.ts). Only book.json and the file it names are
-// served; nothing else on the computer can be reached.
+// tried before the book is published. Start the dev server with EXPO_PUBLIC_BOOK_FROM_DEV_SERVER=1 and
+// the app downloads from the computer running it, at port 8090 (src/book/source.ts), instead of from
+// the published release. Only book.json and the file it names are served; nothing else can be reached.
 //
 //   node scripts/book/serve.mjs --dir <folder with book.json and book.ofb> [--port 8090]
 import { createReadStream, readFileSync, statSync } from 'node:fs';

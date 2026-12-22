@@ -4,21 +4,22 @@
  */
 
 /**
- * The published book. Empty until the book is published (a GitHub Release of this repository); until
- * then only development builds, which can reach the computer running the dev server, can download it.
+ * The published book: the "book" release of this repository on GitHub. Its book.json names the current
+ * book file, so publishing a new book means uploading the file and then replacing book.json there.
  */
-export const RELEASE_BASE_URL = '';
+export const RELEASE_BASE_URL = 'https://github.com/Pubinthehubjr/openingforge/releases/download/book/';
 
-/** Port of scripts/book/serve.mjs, which serves the book from the developer's computer. */
+/** Port of scripts/book/serve.mjs, which serves a book from the developer's computer. */
 export const DEV_BOOK_PORT = 8090;
 
 /**
- * The folder URL to download from, or null if there is none. In development, `hostUri` is the dev
- * server's address as Expo Go sees it (such as "192.168.1.20:8081"), so the phone fetches the book
- * from the same computer.
+ * The folder URL to download from, or null if there is none. Normally the published book. To try a
+ * new book before publishing it, start the dev server with EXPO_PUBLIC_BOOK_FROM_DEV_SERVER=1 and run
+ * scripts/book/serve.mjs: development builds then fetch it from the computer running the dev server
+ * (`hostUri` is that server's address as Expo Go sees it, such as "192.168.1.20:8081").
  */
-export function bookBaseUrl(isDev: boolean, hostUri: string | undefined, release = RELEASE_BASE_URL): string | null {
-  if (isDev && hostUri) {
+export function bookBaseUrl(fromDevServer: boolean, hostUri: string | undefined, release = RELEASE_BASE_URL): string | null {
+  if (fromDevServer && hostUri) {
     const host = hostUri.split('/')[0].replace(/:\d+$/, '');
     if (/^(\d{1,3}\.){3}\d{1,3}$/.test(host) || host === 'localhost') return `http://${host}:${DEV_BOOK_PORT}/`;
   }

@@ -36,7 +36,8 @@ function set(next: BookState) {
   listeners.forEach((l) => l());
 }
 
-const baseUrl = () => bookBaseUrl(__DEV__, Constants.expoConfig?.hostUri);
+const baseUrl = () =>
+  bookBaseUrl(__DEV__ && process.env.EXPO_PUBLIC_BOOK_FROM_DEV_SERVER === '1', Constants.expoConfig?.hostUri);
 const message = (e: unknown) => String((e as Error)?.message ?? e);
 
 /** Opens a book file for lookups. The handle stays open while the book is in use. */

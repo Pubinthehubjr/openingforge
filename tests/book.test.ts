@@ -153,14 +153,13 @@ test('files that are not a complete book are refused', () => {
   assert.throws(() => new AppBook(sourceOf(newer)), /newer version/);
 });
 
-test('in development the book comes from the computer running the dev server', () => {
-  assert.equal(bookBaseUrl(true, '192.168.1.20:8081', ''), 'http://192.168.1.20:8090/');
-  assert.equal(bookBaseUrl(true, 'localhost:8081', ''), 'http://localhost:8090/');
-  // A tunnel address cannot reach the book server: use the published book, or none.
-  assert.equal(bookBaseUrl(true, 'abc-anonymous-8081.exp.direct', ''), null);
+test('the book comes from the published release unless the dev server is asked to serve it', () => {
+  assert.equal(bookBaseUrl(false, '192.168.1.20:8081'), 'https://github.com/Pubinthehubjr/openingforge/releases/download/book/');
+  assert.equal(bookBaseUrl(false, undefined), 'https://github.com/Pubinthehubjr/openingforge/releases/download/book/');
+  assert.equal(bookBaseUrl(true, '192.168.1.20:8081'), 'http://192.168.1.20:8090/');
+  assert.equal(bookBaseUrl(true, 'localhost:8081'), 'http://localhost:8090/');
+  // A tunnel address cannot reach the computer's book server: fall back to the release.
   assert.equal(bookBaseUrl(true, 'abc-anonymous-8081.exp.direct', 'https://example.org/b/'), 'https://example.org/b/');
-  // Published apps always use the published book.
-  assert.equal(bookBaseUrl(false, '192.168.1.20:8081', 'https://example.org/b/'), 'https://example.org/b/');
   assert.equal(bookBaseUrl(false, undefined, ''), null);
 });
 
