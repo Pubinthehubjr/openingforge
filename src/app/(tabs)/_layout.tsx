@@ -28,6 +28,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="spar"
+        options={{ title: 'Spar', tabBarIcon: ({ color, size }) => <Icon name={icons.spar} color={color} size={size - 2} /> }}
+      />
+      <Tabs.Screen
         name="settings"
         options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Icon name={icons.settings} color={color} size={size - 2} /> }}
       />

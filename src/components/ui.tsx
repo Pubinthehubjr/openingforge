@@ -25,6 +25,7 @@ export const icons = {
   code: { ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
   play: { ios: 'play.fill', android: 'play_arrow' },
   book: { ios: 'book.fill', android: 'menu_book' },
+  spar: { ios: 'figure.fencing', android: 'swords' },
 } satisfies Record<string, IconName>;
 
 export function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: ColorValue }) {

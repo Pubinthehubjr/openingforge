@@ -13,7 +13,7 @@ import { STOCKFISH_WORKER_JS } from './stockfishWorkerSource';
  *   {type:'done', id, bestmove}
  *   {type:'error', message}
  * Messages from the app (window.__cmd(obj)):
- *   {type:'analyze', id, fen, depth, multipv}
+ *   {type:'analyze', id, fen, depth, multipv, movetime?, elo?}   elo: play at that strength (UCI_Elo)
  *   {type:'stop'}
  */
 export function buildEngineHtml(): string {
@@ -73,6 +73,9 @@ export function buildEngineHtml(): string {
     current = req;
     latest = {};
     worker.postMessage('setoption name MultiPV value ' + (req.multipv || 1));
+    // Full strength for analysis; limited strength only when sparring asks for it.
+    worker.postMessage('setoption name UCI_LimitStrength value ' + (req.elo ? 'true' : 'false'));
+    if (req.elo) worker.postMessage('setoption name UCI_Elo value ' + req.elo);
     worker.postMessage('position fen ' + req.fen);
     worker.postMessage('go depth ' + (req.depth || 20) + (req.movetime ? ' movetime ' + req.movetime : ''));
   }

@@ -24,6 +24,8 @@ export interface Analysis {
   depth: number;
   lines: EngineLine[];
   done: boolean;
+  /** The move the engine chose, once done. With limited strength it can differ from the best line. */
+  bestmove?: string;
 }
 
 interface EngineValue {
@@ -32,6 +34,12 @@ interface EngineValue {
   /** Starts analysing a position. Any earlier search is stopped. */
   analyze: (fen: string, onUpdate: (a: Analysis) => void, opts?: { depth?: number; multipv?: number }) => void;
   stop: () => void;
+  /**
+   * The engine's choice of move, for playing against it: `elo` limits its strength (Stockfish's
+   * weakest is 1320), `movetime` caps its thinking. Also gives its top `multipv` moves, best first.
+   * Resolves with no move if the game is over or the search was replaced by another.
+   */
+  bestMove: (fen: string, opts: { elo?: number; movetime: number; multipv?: number }) => Promise<{ best?: string; top: string[] }>;
 }
 
 const EngineContext = createContext<EngineValue | null>(null);
@@ -77,6 +85,12 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
     null,
   );
   const started = useRef(false);
+  /** Settles a bestMove still waiting when another search replaces it. */
+  const settlePending = useRef<(() => void) | null>(null);
+  const replace = useCallback(() => {
+    settlePending.current?.();
+    settlePending.current = null;
+  }, []);
 
   const inject = useCallback((js: string) => {
     webRef.current?.injectJavaScript(js + ';true;');
@@ -135,7 +149,13 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
             .sort((x, y) => x.multipv - y.multipv);
         }
         const depth = a.lines.reduce((d, l) => Math.max(d, l.depth), 0);
-        a.onUpdate({ fen: a.fen, depth, lines: a.lines, done: msg.type === 'done' });
+        a.onUpdate({
+          fen: a.fen,
+          depth,
+          lines: a.lines,
+          done: msg.type === 'done',
+          bestmove: msg.type === 'done' && msg.bestmove && msg.bestmove !== '(none)' ? msg.bestmove : undefined,
+        });
       }
     },
     [loadEngine],
@@ -143,6 +163,7 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
 
   const analyze = useCallback<EngineValue['analyze']>(
     (fen, onUpdate, opts) => {
+      replace();
       const id = ++reqId.current;
       active.current = { id, fen, onUpdate, lines: [] };
       const chess = new Chess(fen);
@@ -153,15 +174,46 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
       const cmd = { type: 'analyze', id, fen, depth: opts?.depth ?? 20, multipv: opts?.multipv ?? 3 };
       inject(`window.__cmd(${JSON.stringify(cmd)})`);
     },
-    [inject],
+    [inject, replace],
+  );
+
+  const bestMove = useCallback<EngineValue['bestMove']>(
+    (fen, opts) =>
+      new Promise((resolve) => {
+        replace();
+        const id = ++reqId.current;
+        settlePending.current = () => resolve({ top: [] });
+        const chess = new Chess(fen);
+        if (chess.isGameOver()) {
+          resolve({ top: [] });
+          return;
+        }
+        let top: string[] = [];
+        active.current = {
+          id,
+          fen,
+          lines: [],
+          onUpdate: (a) => {
+            top = a.lines.map((l) => l.pvUci[0]).filter(Boolean);
+            if (a.done) {
+              settlePending.current = null;
+              resolve({ best: a.bestmove ?? top[0], top });
+            }
+          },
+        };
+        const cmd = { type: 'analyze', id, fen, depth: 30, multipv: opts.multipv ?? 1, movetime: opts.movetime, elo: opts.elo };
+        inject(`window.__cmd(${JSON.stringify(cmd)})`);
+      }),
+    [inject, replace],
   );
 
   const stop = useCallback(() => {
+    replace();
     active.current = null;
     inject(`window.__cmd({type:'stop'})`);
-  }, [inject]);
+  }, [inject, replace]);
 
-  const value = useMemo(() => ({ status, error, analyze, stop }), [status, error, analyze, stop]);
+  const value = useMemo(() => ({ status, error, analyze, stop, bestMove }), [status, error, analyze, stop, bestMove]);
 
   return (
     <EngineContext.Provider value={value}>
