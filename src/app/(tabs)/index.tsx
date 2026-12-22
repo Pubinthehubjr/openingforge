@@ -4,8 +4,10 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressBar, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
-import { openingGroups } from '../../lib/groups';
-import { countUserMoves } from '../../lib/repertoire';
+import { formatOneIn } from '../../book/bookView';
+import { useGaps } from '../../book/useGaps';
+import { SIDE_IDS, openingGroups } from '../../lib/groups';
+import { Repertoire, countUserMoves, moveLabel } from '../../lib/repertoire';
 import { learnedCount, relativeTime, trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
@@ -15,7 +17,7 @@ function today(): string {
 }
 
 export default function Train() {
-  const { repertoires, loaded } = useRepertoires();
+  const { repertoires, loaded, get } = useRepertoires();
   const [creating, setCreating] = useState(false);
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
   const summary = useMemo(() => trainingSummary(repertoires, Date.now(), groups.map((g) => g.view)), [repertoires, groups]);
@@ -78,6 +80,8 @@ export default function Train() {
           </Card>
         )}
 
+        {loaded && summary.total > 0 ? <NextGap white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
+
         {summary.dueRepertoires.length > 0 ? (
           <>
             <SectionLabel>By opening</SectionLabel>
@@ -120,6 +124,37 @@ export default function Train() {
   );
 }
 
+/** The most common gap across all your lines, White or Black, with a button that opens it. */
+function NextGap({ white, black }: { white?: Repertoire; black?: Repertoire }) {
+  const whiteGaps = useGaps(white, undefined);
+  const blackGaps = useGaps(black, undefined);
+  if (!whiteGaps || !blackGaps) return null;
+  const w = whiteGaps[0];
+  const b = blackGaps[0];
+  const next = w && (!b || w.chance >= b.chance) ? { gap: w, side: 'w' as const } : b ? { gap: b, side: 'b' as const } : null;
+  if (!next) return null;
+  const { gap, side } = next;
+  const total = whiteGaps.length + blackGaps.length;
+  const open = () => {
+    const play = gap.uci ? `&play=${gap.uci}` : '';
+    router.push(`/rep/${SIDE_IDS[side]}?at=${encodeURIComponent(gap.nodeId)}${play}`);
+  };
+  return (
+    <Card style={styles.gap}>
+      <View style={styles.repHead}>
+        <SideDot side={side} />
+        <Text style={[type.caption, { flex: 1 }]}>Next gap · {total} in all</Text>
+      </View>
+      <Text style={styles.gapLine}>{gap.sans.map((san, i) => moveLabel(i + 1, san, i === 0)).join(' ')}</Text>
+      <Text style={type.callout}>
+        {gap.kind === 'reply' ? 'No answer prepared' : 'Your move is missing'} · you'd meet this in{' '}
+        {formatOneIn(Math.max(1, Math.round(1 / gap.chance)))} games
+      </Text>
+      <Button title="Go to next gap" kind="secondary" icon={icons.chevron} onPress={open} />
+    </Card>
+  );
+}
+
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <Card style={styles.stat}>
@@ -147,6 +182,8 @@ const styles = StyleSheet.create({
   repRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   repHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   dueText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
+  gap: { gap: space.sm, marginTop: space.lg },
+  gapLine: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22 },
   stats: { flexDirection: 'row', gap: space.sm },
   stat: { flex: 1, alignItems: 'flex-start', gap: 2, paddingVertical: space.md },
   statValue: { color: colors.text, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
