@@ -4,9 +4,10 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Board } from '../../components/Board';
 import { AddLineSheet } from '../../components/AddLineSheet';
-import { Badge, Button, Card, Icon, ProgressBar, ScreenTitle, icons } from '../../components/ui';
+import { Badge, Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
+import { useGaps } from '../../book/useGaps';
 import { OpeningGroup, SIDE_IDS, deleteGroup, openingGroups } from '../../lib/groups';
-import { countUserMoves } from '../../lib/repertoire';
+import { Repertoire, countUserMoves } from '../../lib/repertoire';
 import { dueCount, nextDueLabel } from '../../lib/srs';
 import { learnedCount, mainLineFen } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
@@ -15,7 +16,7 @@ import { colors, radius, space, type } from '../../theme';
 const PREVIEW = 92;
 
 export default function Repertoires() {
-  const { repertoires, loaded, update } = useRepertoires();
+  const { repertoires, loaded, update, get } = useRepertoires();
   const [creating, setCreating] = useState(false);
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
 
@@ -39,11 +40,16 @@ export default function Repertoires() {
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         ListHeaderComponent={
-          <ScreenTitle
-            title="Repertoires"
-            subtitle={groups.length > 0 ? 'Grouped by opening · long-press to delete' : undefined}
-            action={{ icon: icons.add, label: 'Add a line', onPress: () => setCreating(true) }}
-          />
+          <>
+            <ScreenTitle
+              title="Repertoires"
+              subtitle={groups.length > 0 ? 'Grouped by opening · long-press to delete' : undefined}
+              action={{ icon: icons.add, label: 'Add a line', onPress: () => setCreating(true) }}
+            />
+            {(['w', 'b'] as const).map((s) =>
+              groups.some((g) => g.group.side === s) ? <SideGaps key={s} rep={get(SIDE_IDS[s])} /> : null,
+            )}
+          </>
         }
         ListEmptyComponent={
           loaded ? (
@@ -57,15 +63,33 @@ export default function Repertoires() {
             </Card>
           ) : undefined
         }
-        renderItem={({ item }) => <GroupCard item={item} onLongPress={() => confirmDelete(item)} />}
+        renderItem={({ item }) => (
+          <GroupCard item={item} side={get(SIDE_IDS[item.group.side])} onLongPress={() => confirmDelete(item)} />
+        )}
       />
       <AddLineSheet visible={creating} onClose={() => setCreating(false)} />
     </SafeAreaView>
   );
 }
 
-function GroupCard({ item, onLongPress }: { item: OpeningGroup; onLongPress: () => void }) {
+/** All gaps across one side's lines, including replies that lead to openings you have no lines for. */
+function SideGaps({ rep }: { rep?: Repertoire }) {
+  const gaps = useGaps(rep, undefined);
+  if (!rep || !gaps || gaps.length === 0) return null;
+  return (
+    <Card onPress={() => router.push(`/gaps/${SIDE_IDS[rep.side]}`)} style={styles.sideGaps}>
+      <SideDot side={rep.side} />
+      <Text style={[type.body, { flex: 1 }]}>
+        All {rep.side === 'w' ? 'White' : 'Black'} lines: {gaps.length} {gaps.length === 1 ? 'gap' : 'gaps'}
+      </Text>
+      <Icon name={icons.chevron} size={13} color={colors.faint} />
+    </Card>
+  );
+}
+
+function GroupCard({ item, side, onLongPress }: { item: OpeningGroup; side?: Repertoire; onLongPress: () => void }) {
   const rep = item.view;
+  const gaps = useGaps(side, item.group);
   const href = encodeURIComponent(item.key);
   const lines = item.group.leaves.length;
   const total = countUserMoves(rep);
@@ -85,6 +109,11 @@ function GroupCard({ item, onLongPress }: { item: OpeningGroup; onLongPress: () 
         </Text>
         <View style={styles.meta}>
           {due > 0 ? <Badge label={`${due} due`} /> : <Text style={styles.next}>{nextDueLabel(rep)}</Text>}
+          {gaps && gaps.length > 0 ? (
+            <Pressable onPress={() => router.push(`/gaps/${href}`)} hitSlop={6}>
+              <Badge label={`${gaps.length} ${gaps.length === 1 ? 'gap' : 'gaps'}`} tone="muted" />
+            </Pressable>
+          ) : null}
         </View>
         <View style={styles.footer}>
           <View style={{ flex: 1 }}>
@@ -110,11 +139,12 @@ function GroupCard({ item, onLongPress }: { item: OpeningGroup; onLongPress: () 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
+  sideGaps: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, marginBottom: space.md },
   empty: { alignItems: 'center', gap: space.md, padding: space.xl },
   card: { flexDirection: 'row', gap: space.lg, padding: space.md },
   preview: { width: PREVIEW, height: PREVIEW, borderRadius: radius.sm, overflow: 'hidden' },
   body: { flex: 1, gap: 3, justifyContent: 'center' },
-  meta: { flexDirection: 'row', marginTop: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   next: { color: colors.faint, fontSize: 13 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
   drill: {

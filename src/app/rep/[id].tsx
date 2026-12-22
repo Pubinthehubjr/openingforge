@@ -51,7 +51,8 @@ import { useRepertoires } from '../../lib/store';
 import { colors } from '../../theme';
 
 export default function RepertoireEditor() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `at` (a move's node id) and `play` (a move, as UCI) open the editor there, as the Gaps list does.
+  const { id, at, play: playAt } = useLocalSearchParams<{ id: string; at?: string; play?: string }>();
   const { get, update, loaded } = useRepertoires();
   // "w" or "b" is a new line from the start; "w:Italian Game" opens that opening's lines.
   const key = parseKey(id ?? '');
@@ -72,8 +73,12 @@ export default function RepertoireEditor() {
   useEffect(() => {
     if (opened.current || !loaded || !rep) return;
     opened.current = true;
-    if (group) setLine(lineToNode(rep, groupStart(rep, group)));
-  }, [loaded, rep, group]);
+    if (at && rep.nodes[at]) {
+      const l = lineToNode(rep, at);
+      const m = playAt ? playOnLine(rep, l, { ...uciToMove(playAt), promotion: playAt[4] }) : null;
+      setLine(m ?? l);
+    } else if (group) setLine(lineToNode(rep, groupStart(rep, group)));
+  }, [loaded, rep, group, at, playAt]);
 
   const fen = fenAt(line);
   const savedId = savedIdAt(line);
@@ -207,9 +212,16 @@ export default function RepertoireEditor() {
         options={{
           title: opening ? familyOf(opening) : group?.name ?? `New ${SIDE_NAMES[rep.side]} line`,
           headerRight: () => (
-            <Pressable onPress={() => router.push(`/drill/${encodeURIComponent(id ?? '')}`)} hitSlop={8}>
-              <Text style={{ color: colors.accent, fontWeight: '700' }}>Drill</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 18 }}>
+              {group ? (
+                <Pressable onPress={() => router.push(`/gaps/${encodeURIComponent(id ?? '')}`)} hitSlop={8}>
+                  <Text style={{ color: colors.accent, fontWeight: '700' }}>Gaps</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={() => router.push(`/drill/${encodeURIComponent(id ?? '')}`)} hitSlop={8}>
+                <Text style={{ color: colors.accent, fontWeight: '700' }}>Drill</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
