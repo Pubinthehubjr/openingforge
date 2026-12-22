@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { EngineProvider } from '../engine/EngineProvider';
+import { ReminderSync } from '../lib/reminderService';
 import { RepertoireStoreProvider } from '../lib/store';
 import { colors } from '../theme';
 
@@ -10,6 +11,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <RepertoireStoreProvider>
+        <ReminderSync />
         <EngineProvider>
           <StatusBar style="light" />
           <Stack

@@ -25,6 +25,8 @@ export const icons = {
   code: { ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
   play: { ios: 'play.fill', android: 'play_arrow' },
   book: { ios: 'book.fill', android: 'menu_book' },
+  bell: { ios: 'bell.fill', android: 'notifications' },
+  clock: { ios: 'clock.fill', android: 'schedule' },
   spar: { ios: 'figure.fencing', android: 'swords' },
 } satisfies Record<string, IconName>;
 
@@ -181,13 +183,15 @@ export function SideDot({ side, size = 12 }: { side: 'w' | 'b'; size?: number })
 }
 
 /** A row in a grouped list, like iOS Settings. Put rows inside <ListGroup>. */
-export function ListRow({ icon, iconColor = colors.accent, title, detail, onPress, last }: {
+export function ListRow({ icon, iconColor = colors.accent, title, detail, onPress, last, right }: {
   icon?: IconName;
   iconColor?: string;
   title: string;
   detail?: string;
   onPress?: () => void;
   last?: boolean;
+  /** A control at the end of the row, such as a switch. */
+  right?: React.ReactNode;
 }) {
   return (
     <Pressable
@@ -204,6 +208,7 @@ export function ListRow({ icon, iconColor = colors.accent, title, detail, onPres
       <View style={[styles.rowBody, !last && styles.rowDivider]}>
         <Text style={[type.body, { flex: 1 }]}>{title}</Text>
         {detail ? <Text style={type.callout}>{detail}</Text> : null}
+        {right}
         {onPress ? <Icon name={icons.chevron} size={13} color={colors.faint} /> : null}
       </View>
     </Pressable>

@@ -2,7 +2,7 @@ import { ROOT_ID, Repertoire, countUserMoves } from './repertoire';
 import { dueCount } from './srs';
 
 /** Rough time per reviewed move, for the "about N min" estimate. */
-const SECONDS_PER_MOVE = 8;
+export const SECONDS_PER_MOVE = 8;
 
 /** A move counts as learned once it has graduated past the learning steps (interval of a day or more). */
 export function learnedCount(rep: Repertoire): number {

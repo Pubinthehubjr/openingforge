@@ -1,9 +1,12 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import React from 'react';
-import { Linking, ScrollView, StyleSheet, Text } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ListGroup, ListRow, ScreenTitle, SectionLabel, icons } from '../../components/ui';
+import { Button, ListGroup, ListRow, ScreenTitle, SectionLabel, icons } from '../../components/ui';
+import { openingGroups } from '../../lib/groups';
+import { formatTime } from '../../lib/reminders';
+import { updateReminder, useReminderSettings } from '../../lib/reminderService';
 import { BookState, useBookState } from '../../book/bookStore';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
@@ -21,6 +24,7 @@ function bookDetail(s: BookState): string {
 export default function Settings() {
   const { repertoires } = useRepertoires();
   const book = useBookState();
+  const openings = useMemo(() => openingGroups(repertoires).length, [repertoires]);
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -32,12 +36,14 @@ export default function Settings() {
             icon={icons.backup}
             iconColor="#3A7BD5"
             title="Back up and restore"
-            detail={`${repertoires.length} ${repertoires.length === 1 ? 'repertoire' : 'repertoires'}`}
+            detail={`${openings} ${openings === 1 ? 'opening' : 'openings'}`}
             onPress={() => router.push('/backup')}
             last
           />
         </ListGroup>
         <Text style={styles.note}>Everything stays on this phone. Back up to keep a copy in Files, iCloud Drive or Google Drive.</Text>
+
+        <Reminder />
 
         <SectionLabel>Opening book</SectionLabel>
         <ListGroup>
@@ -73,7 +79,119 @@ export default function Settings() {
   );
 }
 
+function Reminder() {
+  const { settings, loaded } = useReminderSettings();
+  const [picking, setPicking] = useState(false);
+  const toggle = async (on: boolean) => {
+    const result = await updateReminder({ enabled: on });
+    if (result === 'denied') {
+      Alert.alert(
+        'Notifications are off',
+        'To get a reminder, allow notifications for this app in your phone\'s Settings, then try again.',
+        [{ text: 'Not now', style: 'cancel' }, { text: 'Open Settings', onPress: () => void Linking.openSettings() }],
+      );
+    }
+  };
+  return (
+    <>
+      <SectionLabel>Daily reminder</SectionLabel>
+      <ListGroup>
+        <ListRow
+          icon={icons.bell}
+          iconColor="#E8A33D"
+          title="Remind me"
+          right={
+            <Switch
+              value={settings.enabled}
+              disabled={!loaded}
+              onValueChange={(v) => void toggle(v)}
+              trackColor={{ true: colors.good, false: colors.cardAlt }}
+              accessibilityLabel="Daily reminder"
+            />
+          }
+          last={!settings.enabled}
+        />
+        {settings.enabled ? (
+          <ListRow
+            icon={icons.clock}
+            iconColor="#3A7BD5"
+            title="Time"
+            detail={formatTime(settings.hour, settings.minute)}
+            onPress={() => setPicking(true)}
+            last
+          />
+        ) : null}
+      </ListGroup>
+      <Text style={styles.note}>
+        A notification with how many moves are due, only on days when some are. It is made on this phone; nothing is sent
+        anywhere.
+      </Text>
+      <TimePicker
+        visible={picking}
+        hour={settings.hour}
+        minute={settings.minute}
+        onClose={() => setPicking(false)}
+        onSave={(hour, minute) => {
+          setPicking(false);
+          void updateReminder({ hour, minute });
+        }}
+      />
+    </>
+  );
+}
+
+/** Hour and minute (in 15-minute steps) with arrows. */
+function TimePicker({ visible, hour, minute, onClose, onSave }: {
+  visible: boolean;
+  hour: number;
+  minute: number;
+  onClose: () => void;
+  onSave: (hour: number, minute: number) => void;
+}) {
+  const [h, setH] = useState(hour);
+  const [m, setM] = useState(minute);
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onShow={() => (setH(hour), setM(minute))}>
+      <View style={styles.backdrop}>
+        <View style={styles.dialog}>
+          <Text style={type.headline}>Reminder time</Text>
+          <Text style={styles.time}>{formatTime(h, m)}</Text>
+          <View style={styles.steppers}>
+            <Stepper label="Hour" onDown={() => setH((h + 23) % 24)} onUp={() => setH((h + 1) % 24)} />
+            <Stepper label="Minutes" onDown={() => setM((m + 45) % 60)} onUp={() => setM((m + 15) % 60)} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <Button title="Cancel" kind="secondary" onPress={onClose} style={{ flex: 1 }} />
+            <Button title="Save" onPress={() => onSave(h, m)} style={{ flex: 1 }} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function Stepper({ label, onDown, onUp }: { label: string; onDown: () => void; onUp: () => void }) {
+  return (
+    <View style={styles.stepper}>
+      <Pressable onPress={onDown} style={styles.stepBtn} accessibilityLabel={`Earlier ${label.toLowerCase()}`} hitSlop={6}>
+        <Text style={styles.stepText}>−</Text>
+      </Pressable>
+      <Text style={type.caption}>{label}</Text>
+      <Pressable onPress={onUp} style={styles.stepBtn} accessibilityLabel={`Later ${label.toLowerCase()}`} hitSlop={6}>
+        <Text style={styles.stepText}>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: space.xl },
+  dialog: { backgroundColor: colors.card, borderRadius: 16, padding: space.xl, gap: space.lg },
+  time: { color: colors.text, fontSize: 40, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
+  steppers: { flexDirection: 'row', gap: space.md },
+  stepper: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bg, borderRadius: 12, padding: space.sm },
+  stepBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  stepText: { color: colors.text, fontSize: 22, fontWeight: '700' },
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
   note: { ...type.callout, fontSize: 13, color: colors.faint, marginTop: space.sm, marginHorizontal: space.xs },
