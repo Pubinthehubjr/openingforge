@@ -26,6 +26,7 @@ export default function RootLayout() {
             <Stack.Screen name="rep/[id]" options={{ title: 'Repertoire' }} />
             <Stack.Screen name="drill/[id]" options={{ title: 'Drill' }} />
             <Stack.Screen name="backup" options={{ title: 'Backup and restore' }} />
+            <Stack.Screen name="book" options={{ title: 'Opening book' }} />
             <Stack.Screen name="licenses" options={{ title: 'About and licences' }} />
           </Stack>
         </EngineProvider>

@@ -8,7 +8,7 @@
 //
 // The file is laid out so the app can look a position up without unpacking it (all little-endian):
 //   header, 32 bytes: 'OFAPP1\0\0', version u32, positions N u32, min games u32, source games u32,
-//                     months u32, reserved u32
+//                     months u32, data section length u32 (so a cut-short file is noticed)
 //   bucket index:     65537 × u32: positions whose fingerprint starts with 16-bit prefix b are
 //                     entries [index[b], index[b + 1])
 //   keys:             N × u32: the next 32 bits of each 48-bit fingerprint, sorted
@@ -17,10 +17,12 @@
 //                     see board.mjs encodeMove) and 6 varints: all W, D, L, strong W, D, L.
 // The 48-bit fingerprint is the top 48 bits of board.mjs's 64-bit position hash: hi, then the top half of lo.
 //
+// Next to the book it writes book.json, which the app reads first (file name, size in bytes, contents).
+//
 //   node scripts/book/appbook.mjs --book <folder with book-full.bin.gz> [--out <file>] [--min N | --target MB]
 //                                 [--games <games folder>[,...]]   (also measures held-out game depth)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { constants, brotliCompressSync, gunzipSync, gzipSync } from 'node:zlib';
 import { mainLines } from './analyse.mjs';
 import { Board, moveToUci } from './board.mjs';
@@ -155,7 +157,7 @@ function encode(keep, kept, T) {
   for (let b = 0; b < BUCKETS; b++) index[b + 1] += index[b];
   const head = Buffer.alloc(HEAD);
   head.write('OFAPP1\0\0', 0, 'latin1');
-  [1, kept, T, Math.min(report0.games, 2 ** 32 - 1), report0.months ?? 1, 0].forEach((v, i) => head.writeUInt32LE(v, 8 + 4 * i));
+  [1, kept, T, Math.min(report0.games, 2 ** 32 - 1), report0.months ?? 1, w].forEach((v, i) => head.writeUInt32LE(v, 8 + 4 * i));
   const file = Buffer.concat([head, Buffer.from(index.buffer), Buffer.from(keys.buffer), Buffer.from(at.buffer), data.subarray(0, w)]);
   return { file, moves };
 }
@@ -273,4 +275,10 @@ const report = {
   seconds: Math.round((Date.now() - t0) / 1000),
 };
 writeFileSync(join(dirname(OUT), 'appbook-report.json'), JSON.stringify(report, null, 2));
+// What the app reads before downloading: which file, how big, and what is in it.
+const manifest = {
+  format: 'OFAPP1', version: 1, file: basename(OUT), bytes: best.file.length, positions: best.kept,
+  minGames: best.T, sourceGames: report0.games, months: report0.months ?? 1, built: new Date().toISOString().slice(0, 10),
+};
+writeFileSync(join(dirname(OUT), 'book.json'), JSON.stringify(manifest, null, 2));
 log(JSON.stringify(report));

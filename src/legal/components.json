@@ -23,5 +23,16 @@
     "files": {
       "src/components/pieceSvgs.ts": "e692693bebcb8ce6111294125a97ddd41b17f467d930a543c3518a799c5a63d8"
     }
+  },
+  {
+    "name": "Lichess open database (opening book data)",
+    "version": "2026 monthly files",
+    "license": "CC0-1.0",
+    "copyright": "Lichess.org, released into the public domain (CC0 1.0)",
+    "homepage": "https://database.lichess.org",
+    "source": "Monthly rated game files from https://database.lichess.org, counted by scripts/book into the opening book the app downloads. tests/fixtures/book-sample.ofb.gz is a small book made the same way from 300,000 of those games.",
+    "files": {
+      "tests/fixtures/book-sample.ofb.gz": "ff84fe3240db51d7c0661037d8d5090110b852cf8c38eb4c28fc63ab6543d0f2"
+    }
   }
 ]

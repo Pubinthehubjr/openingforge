@@ -1,0 +1,53 @@
+/**
+ * Where the app downloads the opening book from. The folder holds book.json (what the book is and how
+ * big) and the book file it names. Kept free of Expo imports so it can be tested on a computer.
+ */
+
+/**
+ * The published book. Empty until the book is published (a GitHub Release of this repository); until
+ * then only development builds, which can reach the computer running the dev server, can download it.
+ */
+export const RELEASE_BASE_URL = '';
+
+/** Port of scripts/book/serve.mjs, which serves the book from the developer's computer. */
+export const DEV_BOOK_PORT = 8090;
+
+/**
+ * The folder URL to download from, or null if there is none. In development, `hostUri` is the dev
+ * server's address as Expo Go sees it (such as "192.168.1.20:8081"), so the phone fetches the book
+ * from the same computer.
+ */
+export function bookBaseUrl(isDev: boolean, hostUri: string | undefined, release = RELEASE_BASE_URL): string | null {
+  if (isDev && hostUri) {
+    const host = hostUri.split('/')[0].replace(/:\d+$/, '');
+    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(host) || host === 'localhost') return `http://${host}:${DEV_BOOK_PORT}/`;
+  }
+  return release || null;
+}
+
+export interface BookManifest {
+  format: 'OFAPP1';
+  version: number;
+  /** File name in the same folder. */
+  file: string;
+  bytes: number;
+  positions: number;
+  minGames: number;
+  sourceGames: number;
+  months: number;
+  /** Date the book was built, YYYY-MM-DD. */
+  built: string;
+}
+
+/** Checks a downloaded book.json. Throws with a readable message if it is not one this app can use. */
+export function parseManifest(value: unknown): BookManifest {
+  const m = value as Partial<BookManifest> | null;
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (!m || typeof m !== 'object' || m.format !== 'OFAPP1') throw new Error('The book description could not be read.');
+  if (m.version !== 1) throw new Error('This book needs a newer version of the app.');
+  if (typeof m.file !== 'string' || !/^[\w.-]+$/.test(m.file)) throw new Error('The book description names no valid file.');
+  if (![m.bytes, m.positions, m.minGames, m.sourceGames, m.months].every(num) || !m.bytes) {
+    throw new Error('The book description is incomplete.');
+  }
+  return { ...(m as BookManifest), built: typeof m.built === 'string' ? m.built : '' };
+}
