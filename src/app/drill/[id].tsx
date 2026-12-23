@@ -9,7 +9,7 @@ import { LockableScrollView } from '../../components/ScrollLock';
 import { Button, Card, ProgressBar } from '../../components/ui';
 import { Chess } from 'chess.js';
 import { DrillLine, allLines, dueLines, linesThrough, shuffled, swapIn } from '../../lib/drill';
-import { SIDE_IDS, SIDE_NAMES, findGroup, groupView, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
+import { SIDE_IDS, SIDE_NAMES, findGroup, groupKey, groupView, lineGroupName, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
 import { extendLine, recordDrillAnswer } from '../../lib/srs';
 import { recordTrained } from '../../lib/stats';
@@ -76,20 +76,22 @@ export default function Drill() {
   );
 
   // What "all lines" means at the end: the lines this drill began with.
-  const everyLine = useRef<DrillLine[]>([]);
+  const [everyLine, setEveryLine] = useState<DrillLine[]>([]);
   const about = focus ? 'From your games' : '';
   const started = useRef(false);
   useEffect(() => {
     if (!loaded || started.current) return;
     started.current = true;
-    if (dueOnly) everyLine.current = (['w', 'b'] as const).flatMap((s) => dueLines(get(SIDE_IDS[s])!));
+    let all: DrillLine[] = [];
+    if (dueOnly) all = (['w', 'b'] as const).flatMap((s) => dueLines(get(SIDE_IDS[s])!));
     else if (key) {
       const whole = get(SIDE_IDS[key.side])!;
       const group = key.name ? findGroup(whole, key.name) : undefined;
       const view = group ? groupView(whole, group) : key.name ? undefined : whole;
-      if (view) everyLine.current = focus ? linesThrough(view, focus.split(',')) : allLines(view);
+      if (view) all = focus ? linesThrough(view, focus.split(',')) : allLines(view);
     }
-    startRound(everyLine.current, about);
+    setEveryLine(all);
+    startRound(all, about);
   }, [loaded, dueOnly, key, focus, about, get, startRound]);
 
   const line = lines?.[index];
@@ -231,6 +233,11 @@ export default function Drill() {
                 ? 'Correct! Your move.'
                 : 'Your move.';
   const solved = lines.length - wrongLines.length;
+  // The opening to add to: this drill's, or none if its lines are from several.
+  const openings = over
+    ? [...new Set(everyLine.map((l) => groupKey(l.side, lineGroupName(get(SIDE_IDS[l.side])!, l.path[l.path.length - 1]))))]
+    : [];
+  const opening = openings.length === 1 ? parseKey(openings[0]) : null;
 
   const playedSoFar = path.slice(0, pos).map((nid, i) => moveLabel(i + 1, rep.nodes[nid].san)).join(' ');
 
@@ -288,7 +295,14 @@ export default function Drill() {
             <Button
               title="Drill all lines"
               kind={wrongLines.length > 0 ? 'secondary' : 'primary'}
-              onPress={() => startRound(everyLine.current, about)}
+              onPress={() => startRound(everyLine, about)}
+            />
+            <Button
+              title={opening ? `Add to ${openingTitle(opening.name!, opening.side, both)} repertoire` : 'Add to a repertoire'}
+              kind="secondary"
+              onPress={() =>
+                opening ? router.replace(`/rep/${encodeURIComponent(openings[0])}`) : router.dismissTo('/repertoires')
+              }
             />
           </Card>
         ) : finished ? (

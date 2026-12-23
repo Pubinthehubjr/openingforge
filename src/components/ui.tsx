@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   ghost: { backgroundColor: 'transparent' },
   pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.4 },
-  buttonText: { fontSize: 16, fontWeight: '700' },
+  buttonText: { textAlign: 'center', flexShrink: 1, fontSize: 16, fontWeight: '700' },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
