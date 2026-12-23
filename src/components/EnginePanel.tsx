@@ -7,7 +7,7 @@ interface Props {
   fen: string;
   enabled: boolean;
   onToggle: () => void;
-  /** Reports the latest analysis, for drawing the best-move arrow. */
+  /** Reports the latest analysis, for the evaluation bar beside the board. */
   onAnalysis?: (a: Analysis | null) => void;
   /** Plays the first move of a line when tapped. */
   onPlayLine?: (uci: string) => void;

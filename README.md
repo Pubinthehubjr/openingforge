@@ -21,8 +21,8 @@ they stick.
 - **Repertoires** for White or Black, each with a board preview of its main line and its progress.
 - **Board editor**: tap a piece, then a square. Every move becomes part of a tree, so going back and
   playing something else creates a branch. Promote any branch to the main line, delete moves, add notes.
-- **Stockfish 19** (lite NNUE) runs on the phone, offline: evaluation, the top 3 lines, and an arrow for
-  the best move. Tap a line to add its move to your repertoire.
+- **Stockfish 19** (lite NNUE) runs on the phone, offline: evaluation and the top 3 lines.
+  Tap a line to add its move to your repertoire.
 - **How drills work**: the app plays your opponent's moves and you answer with yours. Each of your moves is a
   flashcard on an SM-2 style schedule: misses come back in minutes, correct answers come back after
   1 day, 3 days and then further apart.

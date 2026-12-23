@@ -14,8 +14,6 @@ export interface Arrow {
   from: string;
   to: string;
   color?: string;
-  /** Drawn narrower, to sit on top of another arrow for the same move. */
-  thin?: boolean;
 }
 
 interface Props {
@@ -250,7 +248,7 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
       {arrows && arrows.length > 0 ? (
         // Drawn afresh when the arrows change: arrows added to an existing drawing do not always appear.
         <Svg
-          key={arrows.map((a) => a.from + a.to + (a.color ?? '') + (a.thin ? 't' : '')).join()}
+          key={arrows.map((a) => a.from + a.to + (a.color ?? '')).join()}
           width={size}
           height={size}
           style={StyleSheet.absoluteFill}
@@ -258,7 +256,7 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
         >
           <Defs>
             {arrows.map((a, i) => (
-              <Marker key={i} id={`head${i}`} viewBox="0 0 10 10" refX="5" refY="5" markerWidth={a.thin ? 4 : 3} markerHeight={a.thin ? 4 : 3} orient="auto">
+              <Marker key={i} id={`head${i}`} viewBox="0 0 10 10" refX="5" refY="5" markerWidth={3} markerHeight={3} orient="auto">
                 <Path d="M0,0 L10,5 L0,10 z" fill={a.color ?? colors.arrow} />
               </Marker>
             ))}
@@ -278,7 +276,7 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
                 x2={p2.x - (dx / len) * shorten}
                 y2={p2.y - (dy / len) * shorten}
                 stroke={a.color ?? colors.arrow}
-                strokeWidth={cell * (a.thin ? 0.07 : 0.16)}
+                strokeWidth={cell * 0.16}
                 strokeLinecap="round"
                 markerEnd={`url(#head${i})`}
                 opacity={0.8}

@@ -71,7 +71,6 @@ export default function RepertoireEditor() {
   const [line, setLine] = useState<EditorLine>(EMPTY_LINE);
   const [flipped, setFlipped] = useState(false);
   const [engineOn, setEngineOn] = useState(true);
-  const [bestArrow, setBestArrow] = useState<Arrow | null>(null);
   const [score, setScore] = useState<{ cp?: number; mate?: number } | null>(null);
   const [dialog, setDialog] = useState<null | 'comment' | 'import'>(null);
   const [draft, setDraft] = useState('');
@@ -94,8 +93,6 @@ export default function RepertoireEditor() {
   const unsaved = unsavedCount(line);
 
   const onAnalysis = useCallback((a: Analysis | null) => {
-    const uci = a?.lines[0]?.pvUci[0];
-    setBestArrow(uci ? { ...uciToMove(uci) } : null);
     // Between moves the bar keeps the last evaluation until the new one arrives.
     if (a?.lines[0]) setScore(a.lines[0]);
     else if (a?.done) setScore(finalScore(a.fen));
@@ -216,10 +213,8 @@ export default function RepertoireEditor() {
     !!node && node.children.length > 1 && node.children.every((c) => isUserMove(rep, c));
   const firstUnsaved = line.entries.findIndex((e) => !e.savedId);
   const known = new Set((savedId ? rep.nodes[savedId]?.children ?? [] : []).map((c) => rep.nodes[c]?.uci));
-  // Green for the moves saved here, and Stockfish's choice on top.
-  const best = engineOn ? bestArrow : null;
-  const saved = [...known].filter((u): u is string => !!u).map((u): Arrow => ({ ...uciToMove(u), color: colors.good }));
-  const arrows = best ? [...saved, { ...best, thin: saved.some((a) => a.from === best.from && a.to === best.to) }] : saved;
+  // An arrow for each move saved here.
+  const arrows = [...known].filter((u): u is string => !!u).map((u): Arrow => ({ ...uciToMove(u), color: colors.good }));
   const playUci = (uci: string) => play({ ...uciToMove(uci), promotion: uci[4] });
 
   return (
