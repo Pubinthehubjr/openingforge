@@ -9,6 +9,7 @@ import { useGames } from '../../lib/gamesService';
 import { formatTime } from '../../lib/reminders';
 import { updateReminder, useReminderSettings } from '../../lib/reminderService';
 import { BookState, useBookState } from '../../book/bookStore';
+import { GetBookCard } from '../../components/BookGate';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
 
@@ -30,6 +31,7 @@ export default function Settings() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <ScreenTitle title="Settings" />
+        <GetBookCard />
 
         <SectionLabel>Your data</SectionLabel>
         <ListGroup>
@@ -43,31 +45,35 @@ export default function Settings() {
           />
         </ListGroup>
 
-        <Reminder />
+        {book.kind === 'ready' ? (
+          <>
+            <Reminder />
 
-        <SectionLabel>Opening book</SectionLabel>
-        <ListGroup>
-          <ListRow
-            icon={icons.book}
-            iconColor="#9B59B6"
-            title="Opening book"
-            detail={bookDetail(book)}
-            onPress={() => router.push('/book')}
-            last
-          />
-        </ListGroup>
+            <SectionLabel>Opening book</SectionLabel>
+            <ListGroup>
+              <ListRow
+                icon={icons.book}
+                iconColor="#9B59B6"
+                title="Opening book"
+                detail={bookDetail(book)}
+                onPress={() => router.push('/book')}
+                last
+              />
+            </ListGroup>
 
-        <SectionLabel>Your games</SectionLabel>
-        <ListGroup>
-          <ListRow
-            icon={icons.games}
-            iconColor="#4CAF7A"
-            title="Lichess games"
-            detail={username ?? 'Not set up'}
-            onPress={() => router.push('/games')}
-            last
-          />
-        </ListGroup>
+            <SectionLabel>Your games</SectionLabel>
+            <ListGroup>
+              <ListRow
+                icon={icons.games}
+                iconColor="#4CAF7A"
+                title="Lichess games"
+                detail={username ?? 'Not set up'}
+                onPress={() => router.push('/games')}
+                last
+              />
+            </ListGroup>
+          </>
+        ) : null}
 
         <SectionLabel>About</SectionLabel>
         <ListGroup>

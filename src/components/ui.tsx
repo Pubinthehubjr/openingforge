@@ -28,6 +28,7 @@ export const icons = {
   backup: { ios: 'externaldrive.fill', android: 'backup' },
   info: { ios: 'info.circle.fill', android: 'info' },
   play: { ios: 'play.fill', android: 'play_arrow' },
+  download: { ios: 'arrow.down.circle.fill', android: 'download' },
   book: { ios: 'book.fill', android: 'menu_book' },
   bell: { ios: 'bell.fill', android: 'notifications' },
   clock: { ios: 'clock.fill', android: 'schedule' },

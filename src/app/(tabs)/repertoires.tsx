@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { withBook } from '../../components/BookGate';
 import { Board } from '../../components/Board';
 import { SwipeToRemove } from '../../components/SwipeToRemove';
 import { AddLineSheet } from '../../components/AddLineSheet';
@@ -18,7 +19,9 @@ import { colors, radius, space, type } from '../../theme';
 
 const PREVIEW = 92;
 
-export default function Repertoires() {
+export default withBook('Repertoires', Repertoires);
+
+function Repertoires() {
   const { repertoires, loaded, update, get } = useRepertoires();
   const [creating, setCreating] = useState(false);
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);

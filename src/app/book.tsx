@@ -60,7 +60,7 @@ export default function BookScreen() {
     ]);
 
   const confirmDelete = (bytes: number) =>
-    Alert.alert('Delete the opening book?', `This frees ${mb(bytes)}. You can download it again at any time.`, [
+    Alert.alert('Delete the opening book?', `This frees ${mb(bytes)}, but the app needs the book. You would have to download it again to carry on. Your lines are kept.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: deleteBook },
     ]);

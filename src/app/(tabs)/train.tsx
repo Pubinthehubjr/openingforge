@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { withBook } from '../../components/BookGate';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
 import { countUserMoves } from '../../lib/repertoire';
@@ -10,7 +11,9 @@ import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
 
 /** Every opening, the longest untrained first. Tap one to drill it. */
-export default function DrillTab() {
+export default withBook('Drill', DrillTab);
+
+function DrillTab() {
   const { repertoires, loaded } = useRepertoires();
   const [creating, setCreating] = useState(false);
   // Refreshed whenever the tab is opened, so "3 days ago" and the due counts are right.

@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { withBook } from '../../components/BookGate';
 import { getBook, useBookState } from '../../book/bookStore';
 import { Board, uciToMove } from '../../components/Board';
 import { RatingSlider } from '../../components/RatingSlider';
@@ -53,7 +54,9 @@ interface Game {
   checks: Record<number, Check>;
 }
 
-export default function Spar() {
+export default withBook('Play', Spar);
+
+function Spar() {
   const { repertoires, loaded, get } = useRepertoires();
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
   const [choice, setChoice] = useState<string>(RANDOM);

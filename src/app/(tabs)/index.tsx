@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { withBook } from '../../components/BookGate';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { formatOneIn } from '../../book/bookView';
@@ -19,7 +20,9 @@ function today(): string {
   return new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-export default function Home() {
+export default withBook('Home', Home);
+
+function Home() {
   const { repertoires, loaded, get } = useRepertoires();
   const [creating, setCreating] = useState(false);
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
