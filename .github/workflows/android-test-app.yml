@@ -1,0 +1,98 @@
+name: Android test app
+
+# Builds an Android app file (APK) that testers can install directly, tries it on a clean emulator the
+# way a new user would, and only then attaches it to a GitHub release. Runs when a version tag is pushed.
+#
+# Expo Go can't be used for this: it only opens a project for members of the Expo account that owns it.
+# The file is signed with the public debug key that every new React Native project has. That's fine for
+# testers, but the Play Store version needs its own private key.
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Check the tag matches the app's version
+        run: test "v$(node -p "require('./app.json').expo.version")" = "$GITHUB_REF_NAME"
+      - name: Type check, tests and open-source licence check
+        run: |
+          npx tsc --noEmit
+          npm test
+          npm run licenses:check
+      - name: Build
+        env:
+          EXPO_NO_TELEMETRY: 1
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/OpeningForge.apk"
+          ls -lh "$GITHUB_WORKSPACE/OpeningForge.apk"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: apk
+          path: OpeningForge.apk
+
+  try-it:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          name: apk
+      - name: Start a clean Android phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          (yes || true) | "$SDK/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 -partition-size 6000 > emulator.log 2>&1 &
+      - name: Install the app and use it as a new user would
+        run: bash scripts/try-android-app.sh OpeningForge.apk
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots
+          path: |
+            shots
+            emulator.log
+
+  publish:
+    needs: try-it
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: apk
+      - name: Attach the app to a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" OpeningForge.apk --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "OpeningForge $GITHUB_REF_NAME for Android testers" \
+            --notes "Android test app. Free software under the GNU GPL, version 3 or later; the source for this version is at https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME."
