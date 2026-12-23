@@ -20,7 +20,7 @@ import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
 import { Analysis } from '../../engine/EngineProvider';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupStart, groupViewWith, parseKey } from '../../lib/groups';
-import { familyOf, lineOpening } from '../../lib/openings';
+import { cardOf, lineOpening } from '../../lib/openings';
 import {
   EMPTY_LINE,
   EditorLine,
@@ -210,7 +210,7 @@ export default function RepertoireEditor() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen
         options={{
-          title: opening ? familyOf(opening) : group?.name ?? `New ${SIDE_NAMES[rep.side]} line`,
+          title: opening ? cardOf(opening, rep.side) : group?.name ?? `New ${SIDE_NAMES[rep.side]} line`,
           headerRight: () => (
             <View style={{ flexDirection: 'row', gap: 18 }}>
               {group ? (

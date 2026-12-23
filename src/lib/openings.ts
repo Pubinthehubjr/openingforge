@@ -39,6 +39,29 @@ export function familyOf(name: string): string {
   return name.slice(0, i);
 }
 
+/** Openings shown on one card together. The first match wins; `side` limits a rule to one colour. */
+const CARDS: { is: RegExp; card: string; side?: 'w' | 'b' }[] = [
+  // The Slav is Black's own choice of defence, so it stays apart from the Queen's Gambit for Black.
+  { is: /^(Semi-)?Slav Defense/, card: 'Slav Defense', side: 'b' },
+  { is: /^(Queen's Gambit|(Semi-)?Slav Defense|Tarrasch Defense)/, card: "Queen's Gambit" },
+  { is: /^Neo-Grünfeld/, card: 'Grünfeld Defense' },
+  { is: /^(Pseudo )?Queen's Indian/, card: "Queen's Indian Defense" },
+  { is: /^Queen's Pawn/, card: "Queen's Pawn Game" },
+  { is: /^King's Pawn/, card: "King's Pawn Game" },
+  { is: /^Vienna/, card: 'Vienna Game' },
+  { is: /^(Richter-)?Veresov/, card: 'Veresov Attack' },
+];
+
+/**
+ * The opening card a name goes on. Broader than familyOf: the Queen's Gambit Accepted and Declined, say,
+ * share a card, and so do any opening's own accepted, declined and "with ..." versions.
+ */
+export function cardOf(name: string, side: 'w' | 'b'): string {
+  const family = familyOf(name);
+  for (const c of CARDS) if (c.is.test(family) && (!c.side || c.side === side)) return c.card;
+  return family.replace(/,? with .*$/, '').replace(/ (Accepted|Declined)$/, '');
+}
+
 /** The most specific name along a line of positions (the last named one), if any. */
 export function lineOpening(fens: string[]): string | undefined {
   for (let i = fens.length - 1; i >= 0; i--) {

@@ -13,7 +13,7 @@ import {
   openingGroups,
   parseKey,
 } from '../src/lib/groups';
-import { familyOf, lineOpening, openingName } from '../src/lib/openings';
+import { cardOf, familyOf, lineOpening, openingName } from '../src/lib/openings';
 import { ROOT_ID, Repertoire, addMove, createRepertoire, pathTo, setComment } from '../src/lib/repertoire';
 import { pickDrillLine, recordDrillAnswer } from '../src/lib/srs';
 import { trainingSummary } from '../src/lib/stats';
@@ -149,4 +149,22 @@ test('groups across both sides, with keys the screens use', () => {
     ['London System', 2],
     ['Caro-Kann Defense', 1],
   ]);
+});
+
+test('the Queen\'s Gambit is one card, but Black\'s Slav is its own', () => {
+  const card = (moves: string, side: 'w' | 'b') => cardOf(lineOpening(fensOf(moves))!, side);
+  const lines = ['d4 d5 c4', 'd4 d5 c4 dxc4', 'd4 d5 c4 e6 Nc3 Nf6', 'd4 d5 c4 e6 Nc3 c5', 'd4 d5 c4 c6', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6'];
+  assert.deepEqual([...new Set(lines.map((l) => card(l, 'w')))], ["Queen's Gambit"]);
+  assert.deepEqual(lines.map((l) => card(l, 'b')), [...Array(4).fill("Queen's Gambit"), 'Slav Defense', 'Slav Defense']);
+  assert.equal(card('d4 Nf6 c4 e6 Nc3 Bb4', 'w'), 'Nimzo-Indian Defense');
+  assert.equal(card('e4 e6 d4 d5 Nd2', 'b'), 'French Defense');
+});
+
+test('close relatives share a card', () => {
+  assert.equal(cardOf("King's Gambit Accepted: Fischer Defense", 'w'), "King's Gambit");
+  assert.equal(cardOf('Benko Gambit Declined', 'b'), 'Benko Gambit');
+  assert.equal(cardOf('Neo-Grünfeld Defense: Classical Variation', 'b'), 'Grünfeld Defense');
+  assert.equal(cardOf("King's Indian Attack, with e6", 'w'), "King's Indian Attack");
+  assert.equal(cardOf('Vienna Gambit, with Max Lange Defense: Knight Variation', 'w'), 'Vienna Game');
+  assert.equal(cardOf("Queen's Pawn Game: London System", 'w'), 'London System');
 });
