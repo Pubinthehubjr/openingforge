@@ -4,7 +4,7 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Board } from '../../components/Board';
 import { AddLineSheet } from '../../components/AddLineSheet';
-import { Badge, Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
+import { Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
 import { useGaps } from '../../book/useGaps';
 import { OpeningGroup, SIDE_IDS, deleteGroup, openingGroups } from '../../lib/groups';
 import { Repertoire, countUserMoves } from '../../lib/repertoire';
@@ -132,32 +132,44 @@ function GroupCard({ item, side, onLongPress }: { item: OpeningGroup; side?: Rep
         <Text style={type.callout}>
           {rep.side === 'w' ? 'White' : 'Black'} · {lines} {lines === 1 ? 'line' : 'lines'} · {total} {total === 1 ? 'move' : 'moves'}
         </Text>
-        <View style={styles.meta}>
-          {due > 0 ? <Badge label={`${due} due`} /> : <Text style={styles.next}>{nextDueLabel(rep)}</Text>}
-          {gaps && gaps.length > 0 ? (
-            <Pressable onPress={() => router.push(`/gaps/${href}`)} hitSlop={6}>
-              <Badge label={`${gaps.length} ${gaps.length === 1 ? 'gap' : 'gaps'}`} tone="muted" />
-            </Pressable>
-          ) : null}
+        <Text style={[styles.next, due > 0 && { color: colors.accent, fontWeight: '600' }]}>
+          {due > 0 ? `${due} ${due === 1 ? 'move' : 'moves'} due` : nextDueLabel(rep)}
+        </Text>
+        <View style={{ marginTop: space.xs }}>
+          <ProgressBar value={total === 0 ? 0 : learned / total} color={colors.good} />
         </View>
-        <View style={styles.footer}>
-          <View style={{ flex: 1 }}>
-            <ProgressBar value={total === 0 ? 0 : learned / total} color={colors.good} />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Drill ${rep.name}`}
-            disabled={total === 0}
-            onPress={() => router.push(`/drill/${href}`)}
-            hitSlop={8}
-            style={({ pressed }) => [styles.drill, total === 0 && { opacity: 0.35 }, pressed && { opacity: 0.7 }]}
-          >
-            <Icon name={icons.play} size={11} color={colors.onAccent} />
-            <Text style={styles.drillText}>Drill</Text>
-          </Pressable>
+        <View style={styles.actions}>
+          <CardButton
+            title={gaps ? (gaps.length === 0 ? 'No gaps' : `Gaps (${gaps.length})`) : 'Gaps'}
+            label={`Gaps in ${rep.name}`}
+            disabled={gaps?.length === 0}
+            onPress={() => router.push(`/gaps/${href}`)}
+          />
+          <CardButton title="Drill" label={`Drill ${rep.name}`} primary disabled={total === 0} onPress={() => router.push(`/drill/${href}`)} />
         </View>
       </View>
     </Card>
+  );
+}
+
+function CardButton({ title, label, primary, disabled, onPress }: {
+  title: string;
+  label: string;
+  primary?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={{ top: 8, bottom: 8 }}
+      style={({ pressed }) => [styles.action, primary && styles.actionPrimary, disabled && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
+    >
+      <Text style={[styles.actionText, primary && { color: colors.onAccent }]}>{title}</Text>
+    </Pressable>
   );
 }
 
@@ -169,17 +181,9 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', gap: space.lg, padding: space.md },
   preview: { width: PREVIEW, height: PREVIEW, borderRadius: radius.sm, overflow: 'hidden' },
   body: { flex: 1, gap: 3, justifyContent: 'center' },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   next: { color: colors.faint, fontSize: 13 },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
-  drill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.accent,
-    paddingHorizontal: space.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-  },
-  drillText: { color: colors.onAccent, fontWeight: '700', fontSize: 13 },
+  actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  action: { flex: 1, alignItems: 'center', backgroundColor: colors.cardAlt, paddingVertical: 7, borderRadius: radius.pill },
+  actionPrimary: { backgroundColor: colors.accent },
+  actionText: { color: colors.text, fontWeight: '700', fontSize: 13 },
 });
