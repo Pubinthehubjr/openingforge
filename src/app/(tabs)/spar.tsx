@@ -31,6 +31,12 @@ import { useRepertoires } from '../../lib/store';
 import { colors, radius, space, type } from '../../theme';
 
 const RANDOM = 'random';
+/** How long a piece takes to slide to its square, in ms. */
+const SLIDE_MS = 280;
+/** The opponent waits this long after your move before it starts to think, in ms. */
+const PAUSE_MS = 500;
+/** How long it seems to think over a move that needs no thinking, in ms. */
+const BOOK_THINK_MS = 450;
 
 interface Game {
   side: Side;
@@ -213,21 +219,24 @@ function GameView({
       if (uci) apply(uci);
     };
     if (choice.kind !== 'engine') {
-      const t = setTimeout(() => done(choice.uci), 450);
+      const t = setTimeout(() => done(choice.uci), PAUSE_MS + BOOK_THINK_MS);
       return () => {
         cancelled = true;
         clearTimeout(t);
         setThinking(false);
       };
     }
-    void engine
-      .bestMove(fen, { elo: strength.elo, movetime: strength.movetime, multipv: strength.slip > 0 ? 4 : 1 })
-      .then(({ best, top }) => {
-        const pick = strength.slip > 0 ? engineMove([best ?? top[0], ...top.filter((u) => u !== best)], strength, rand) : best;
-        done(pick);
-      });
+    const t = setTimeout(() => {
+      void engine
+        .bestMove(fen, { elo: strength.elo, movetime: strength.movetime, multipv: strength.slip > 0 ? 4 : 1 })
+        .then(({ best, top }) => {
+          const pick = strength.slip > 0 ? engineMove([best ?? top[0], ...top.filter((u) => u !== best)], strength, rand) : best;
+          done(pick);
+        });
+    }, PAUSE_MS);
     return () => {
       cancelled = true;
+      clearTimeout(t);
       engine.stop();
       setThinking(false);
     };
@@ -268,6 +277,7 @@ function GameView({
             orientation={game.side}
             onMove={over ? undefined : onMove}
             lastMove={last ? uciToMove(last.uci) : null}
+            slideMs={SLIDE_MS}
           />
         </View>
 

@@ -1,6 +1,6 @@
 import { Chess, Square } from 'chess.js';
-import React, { memo, useMemo, useRef, useState } from 'react';
-import { Animated, GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Line, Marker, Path, SvgXml } from 'react-native-svg';
 import { MoveInput, Side } from '../lib/repertoire';
 import { colors } from '../theme';
@@ -30,6 +30,8 @@ interface Props {
   marks?: Record<string, string>;
   /** Show the a-h and 1-8 labels. Turn off for small previews. */
   coordinates?: boolean;
+  /** Slides the piece of each new `lastMove` to its square over this many ms. A dragged piece is already there. */
+  slideMs?: number;
 }
 
 function centerOf(square: string, cell: number, orientation: Side) {
@@ -40,10 +42,18 @@ function centerOf(square: string, cell: number, orientation: Side) {
   return { x: col * cell + cell / 2, y: row * cell + cell / 2 };
 }
 
+/** The pieces a move slides: the one moved, and the rook when castling. `after` is the position after it. */
+function slides(after: Chess, { from, to }: { from: string; to: string }): { from: string; to: string }[] {
+  const castled = after.get(to as Square)?.type === 'k' && from[0] === 'e' && (to[0] === 'g' || to[0] === 'c');
+  if (!castled) return [{ from, to }];
+  const rank = to[1];
+  return [{ from, to }, to[0] === 'g' ? { from: `h${rank}`, to: `f${rank}` } : { from: `a${rank}`, to: `d${rank}` }];
+}
+
 /** How far a finger moves (in squares) before a touch counts as a drag rather than a tap. */
 const DRAG_START = 0.15;
 
-function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, marks, coordinates = true }: Props) {
+function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, marks, coordinates = true, slideMs }: Props) {
   const cell = size / 8;
   const chess = useMemo(() => new Chess(fen), [fen]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -53,12 +63,27 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
   const dragPos = useRef(new Animated.ValueXY()).current;
   const touch = useRef<{ x: number; y: number; sq: string | null; dragging: boolean } | null>(null);
   const lockScroll = useScrollLock();
+  const [slide, setSlide] = useState<{ pieces: { from: string; to: string }[]; t: Animated.Value } | null>(null);
+  const dropped = useRef<string | null>(null);
   const [prevFen, setPrevFen] = useState(fen);
   if (prevFen !== fen) {
     setPrevFen(fen);
     setSelected(null);
     setDrag(null);
+    const move = slideMs && lastMove && dropped.current !== lastMove.from + lastMove.to ? lastMove : null;
+    setSlide(move ? { pieces: slides(chess, move), t: new Animated.Value(0) } : null);
+    dropped.current = null;
   }
+  useEffect(() => {
+    if (!slide) return;
+    const run = Animated.timing(slide.t, { toValue: 1, duration: slideMs, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    run.start(({ finished }) => {
+      if (finished) setSlide(null);
+    });
+    return () => run.stop();
+    // Runs once per move.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slide]);
 
   const targets = useMemo(() => {
     if (!selected) return new Set<string>();
@@ -135,7 +160,9 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
             const { x, y } = point(e);
             const to = squareFromPoint(x, y, cell, orientation);
             setDrag(null);
+            if (to) dropped.current = t.sq! + to;
             if (to && to !== t.sq && tryMove(t.sq!, to)) setSelected(null);
+            else dropped.current = null;
             // Dropped back on its square or somewhere illegal: the piece stays, still selected.
             return;
           }
@@ -173,7 +200,7 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
           }}
         >
           {tint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} /> : null}
-          {piece ? (
+          {piece && !slide?.pieces.some((p) => p.to === sq) ? (
             <View pointerEvents="none" style={lifted ? { opacity: 0.3 } : undefined}>
               <SvgXml xml={PIECE_SVGS[piece.color + piece.type]} width={cell} height={cell} />
             </View>
@@ -253,6 +280,22 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
           })}
         </Svg>
       ) : null}
+      {slide?.pieces.map(({ from, to }) => {
+        const piece = chess.get(to as Square);
+        if (!piece) return null;
+        const a = centerOf(from, cell, orientation);
+        const b = centerOf(to, cell, orientation);
+        const along = (x: number, y: number) => slide.t.interpolate({ inputRange: [0, 1], outputRange: [x - cell / 2, y - cell / 2] });
+        return (
+          <Animated.View
+            key={to}
+            pointerEvents="none"
+            style={{ position: 'absolute', left: 0, top: 0, transform: [{ translateX: along(a.x, b.x) }, { translateY: along(a.y, b.y) }] }}
+          >
+            <SvgXml xml={PIECE_SVGS[piece.color + piece.type]} width={cell} height={cell} />
+          </Animated.View>
+        );
+      })}
       {dragged ? (
         <Animated.View
           pointerEvents="none"
