@@ -7,8 +7,8 @@ import { SwipeToRemove } from '../../components/SwipeToRemove';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
 import { useGaps } from '../../book/useGaps';
-import { OpeningGroup, SIDE_IDS, deleteGroup, openingFen, openingGroups } from '../../lib/groups';
-import { Repertoire, countUserMoves } from '../../lib/repertoire';
+import { OpeningGroup, SIDE_IDS, SIDE_NAMES, deleteGroup, openingFen, openingGroups } from '../../lib/groups';
+import { Repertoire, START_FEN, Side, countUserMoves } from '../../lib/repertoire';
 import { dueCount, nextDueLabel } from '../../lib/srs';
 import { learnedCount, mainLineFen } from '../../lib/stats';
 import { useMistakes } from '../../lib/mistakesService';
@@ -50,6 +50,7 @@ export default function Repertoires() {
             {(['w', 'b'] as const).map((s) =>
               groups.some((g) => g.group.side === s) ? <SideGaps key={s} rep={get(SIDE_IDS[s])} /> : null,
             )}
+            {groups.length > 0 ? <ShowAllCard groups={groups} /> : null}
           </>
         }
         ListEmptyComponent={
@@ -121,6 +122,28 @@ function SideGaps({ rep }: { rep?: Repertoire }) {
         All {rep.side === 'w' ? 'White' : 'Black'} lines: {gaps.length} {gaps.length === 1 ? 'gap' : 'gaps'}
       </Text>
       <Icon name={icons.chevron} size={13} color={colors.faint} />
+    </Card>
+  );
+}
+
+/** Opens the starting board with every line of one side to look through. */
+function ShowAllCard({ groups }: { groups: OpeningGroup[] }) {
+  const open = (s: Side) => router.push(`/rep/${SIDE_IDS[s]}?all=1`);
+  const sides = (['w', 'b'] as const).filter((s) => groups.some((g) => g.group.side === s));
+  return (
+    <Card onPress={sides.length === 1 ? () => open(sides[0]) : undefined} style={[styles.card, { marginBottom: space.md }]}>
+      <View style={styles.preview} pointerEvents="none">
+        <Board fen={START_FEN} size={PREVIEW} orientation={sides[0]} coordinates={false} />
+      </View>
+      <View style={styles.body}>
+        <Text style={type.headline}>Show all</Text>
+        <Text style={type.callout}>Every line you have, from the starting board</Text>
+        <View style={styles.actions}>
+          {sides.map((s) => (
+            <CardButton key={s} title={SIDE_NAMES[s]} label={`Show all ${SIDE_NAMES[s]} lines`} onPress={() => open(s)} />
+          ))}
+        </View>
+      </View>
     </Card>
   );
 }

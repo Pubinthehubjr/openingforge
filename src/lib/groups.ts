@@ -1,4 +1,4 @@
-import { cardOf, lineOpening, openingName } from './openings';
+import { cardOf, cardOfLine, openingName } from './openings';
 import { CardState, MoveNode, ROOT_ID, Repertoire, START_FEN, Side, keepTrained, newCard, pathTo } from './repertoire';
 
 /**
@@ -52,8 +52,7 @@ function leavesOf(rep: Repertoire): string[] {
 
 /** The opening a line belongs to. */
 export function lineGroupName(rep: Repertoire, leafId: string): string {
-  const name = lineOpening(pathTo(rep, leafId).map((n) => n.fen));
-  return name ? cardOf(name, rep.side) : OTHER;
+  return cardOfLine(pathTo(rep, leafId).map((n) => n.fen), rep.side) ?? OTHER;
 }
 
 /** The repertoire's lines grouped by opening, in the order the tree first reaches each opening. */

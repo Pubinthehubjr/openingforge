@@ -23,7 +23,7 @@ import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
 import { Analysis } from '../../engine/EngineProvider';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupStart, groupViewWith, parseKey } from '../../lib/groups';
-import { cardOf, lineOpening } from '../../lib/openings';
+import { cardOfLine, lineOpening } from '../../lib/openings';
 import {
   EMPTY_LINE,
   EditorLine,
@@ -58,7 +58,8 @@ const EVAL_BAR = 20;
 
 export default function RepertoireEditor() {
   // `at` (a move's node id) and `play` (a move, as UCI) open the editor there, as the Gaps list does.
-  const { id, at, play: playAt } = useLocalSearchParams<{ id: string; at?: string; play?: string }>();
+  // `all` is set when looking through every line of one side, rather than adding a new one.
+  const { id, at, play: playAt, all } = useLocalSearchParams<{ id: string; at?: string; play?: string; all?: string }>();
   const { get, update, loaded } = useRepertoires();
   // "w" or "b" is a new line from the start; "w:Italian Game" opens that opening's lines.
   const key = parseKey(id ?? '');
@@ -164,6 +165,7 @@ export default function RepertoireEditor() {
 
   // The opening of the line on the board, named as you play.
   const opening = useMemo(() => lineOpening(line.entries.slice(0, line.cursor).map((e) => e.fen)), [line]);
+  const card = key ? cardOfLine(line.entries.slice(0, line.cursor).map((e) => e.fen), key.side) : undefined;
   // The move list shows this opening's lines, plus the line being edited.
   const treeRep = useMemo(() => {
     if (!rep || !group) return rep;
@@ -220,7 +222,7 @@ export default function RepertoireEditor() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen
         options={{
-          title: opening ? cardOf(opening, rep.side) : group?.name ?? `New ${SIDE_NAMES[rep.side]} line`,
+          title: card ?? group?.name ?? (all ? `All ${SIDE_NAMES[rep.side]} lines` : `New ${SIDE_NAMES[rep.side]} line`),
           headerRight: () => (
             <Pressable
               accessibilityRole="button"

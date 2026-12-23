@@ -62,6 +62,19 @@ export function cardOf(name: string, side: 'w' | 'b'): string {
   return family.replace(/,? with .*$/, '').replace(/ (Accepted|Declined)$/, '');
 }
 
+/** Openings that go on the Petrov's card when a line reaches them through it (1. e4 e5 2. Nf3 Nf6). */
+const FROM_PETROV = ['Four Knights Game', 'Three Knights Opening'];
+
+/** The opening card for a line of positions, or undefined if none of them has a name. */
+export function cardOfLine(fens: string[], side: 'w' | 'b'): string | undefined {
+  const name = lineOpening(fens);
+  if (!name) return undefined;
+  const card = cardOf(name, side);
+  const petrov = "Petrov's Defense";
+  if (FROM_PETROV.includes(card) && fens.some((f) => (openingName(f) ?? '').startsWith(petrov))) return petrov;
+  return card;
+}
+
 /** The most specific name along a line of positions (the last named one), if any. */
 export function lineOpening(fens: string[]): string | undefined {
   for (let i = fens.length - 1; i >= 0; i--) {

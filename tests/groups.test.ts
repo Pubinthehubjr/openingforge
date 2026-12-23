@@ -14,7 +14,7 @@ import {
   openingFen,
   parseKey,
 } from '../src/lib/groups';
-import { cardOf, familyOf, lineOpening, openingName } from '../src/lib/openings';
+import { cardOf, cardOfLine, familyOf, lineOpening, openingName } from '../src/lib/openings';
 import { ROOT_ID, Repertoire, addMove, createRepertoire, pathTo, setComment } from '../src/lib/repertoire';
 import { pickDrillLine, recordDrillAnswer } from '../src/lib/srs';
 import { trainingSummary } from '../src/lib/stats';
@@ -178,4 +178,12 @@ test('a card shows where its opening first gets its name', () => {
   assert.equal(fen('London System'), fensOf('d4 d5 Bf4').at(-1));
   const black = lines(emptySide('b', 0), 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6');
   assert.equal(openingFen(black, groupsOf(black)[0]), fensOf('d4 d5 c4 c6').at(-1));
+});
+
+test('the Four Knights goes with the Petrov only when reached through it', () => {
+  assert.equal(cardOfLine(fensOf('e4 e5 Nf3 Nf6 Nc3 Nc6'), 'w'), "Petrov's Defense");
+  assert.equal(cardOfLine(fensOf('e4 e5 Nf3 Nf6 Nc3'), 'w'), "Petrov's Defense");
+  assert.equal(cardOfLine(fensOf('e4 e5 Nf3 Nc6 Nc3 Nf6'), 'w'), 'Four Knights Game');
+  const rep = lines(emptySide('w', 0), 'e4 e5 Nf3 Nf6 Nxe5 d6', 'e4 e5 Nf3 Nf6 Nc3 Nc6 Bb5');
+  assert.deepEqual(groupsOf(rep).map((g) => g.name), ["Petrov's Defense"]);
 });

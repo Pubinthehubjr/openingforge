@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import type { Group } from '../lib/groups';
-import { cardOf, lineOpening } from '../lib/openings';
+import { cardOfLine } from '../lib/openings';
 import { ROOT_ID, Repertoire, pathTo, turnOf } from '../lib/repertoire';
 import type { BookMove } from './appBook';
 import type { Pool } from './bookView';
@@ -80,8 +80,7 @@ export function findGaps(
         continue;
       }
       if (group) {
-        const name = lineOpening([...path, chess.fen()]);
-        if (!name || cardOf(name, group.side) !== group.name) continue;
+        if (cardOfLine([...path, chess.fen()], group.side) !== group.name) continue;
       }
       gaps.push({ kind: 'reply', nodeId: id, uci: m.uci, sans: [...pathTo(rep, id).map((n) => n.san), san], chance: c });
     }
