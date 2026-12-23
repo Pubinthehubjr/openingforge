@@ -27,6 +27,7 @@ export const icons = {
   book: { ios: 'book.fill', android: 'menu_book' },
   bell: { ios: 'bell.fill', android: 'notifications' },
   clock: { ios: 'clock.fill', android: 'schedule' },
+  games: { ios: 'magnifyingglass', android: 'search' },
   spar: { ios: 'figure.fencing', android: 'swords' },
 } satisfies Record<string, IconName>;
 

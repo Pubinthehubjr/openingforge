@@ -25,19 +25,22 @@ they stick.
 - **Drills**: the app plays your opponent's moves and you answer with yours. Each of your moves is a
   flashcard on an SM-2 style schedule: misses come back in minutes, correct answers come back after
   1 day, 3 days and then further apart.
+- **Your real games**: enter a Lichess username to see where your recent games left your lines, and
+  drill the moves you missed. No login needed.
 - **PGN import and export**, with variations.
 - **Backup and restore** to a file you keep in Files, iCloud Drive, Google Drive or email.
 
 ## Privacy
 
 There is no account and no server. Your repertoires and progress are stored on your phone only, and the
-app collects no analytics. Nothing leaves the device unless you export a PGN or back up to a file.
+app collects no analytics. Nothing leaves the device unless you export a PGN or back up to a file, or
+enter a Lichess username so the app can download your public games. Then the username is sent to
+Lichess; your lines are not.
 
 ## Planned
 
 - A tournament calendar with a countdown on the Train screen.
-- Importing your own games from Lichess, to suggest repertoire lines and show where your games left
-  your preparation. Chess.com support only with Chess.com's written permission.
+- Chess.com games, only with Chess.com's written permission.
 
 OpeningForge is an independent project. It is **not affiliated with, endorsed by or sponsored by
 Chess.com or Lichess**.

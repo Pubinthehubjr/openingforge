@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { EngineProvider } from '../engine/EngineProvider';
+import { GamesSync } from '../lib/gamesService';
 import { ReminderSync } from '../lib/reminderService';
 import { RepertoireStoreProvider } from '../lib/store';
 import { colors } from '../theme';
@@ -12,6 +13,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <RepertoireStoreProvider>
         <ReminderSync />
+        <GamesSync />
         <EngineProvider>
           <StatusBar style="light" />
           <Stack
@@ -28,6 +30,7 @@ export default function RootLayout() {
             <Stack.Screen name="rep/[id]" options={{ title: 'Repertoire' }} />
             <Stack.Screen name="drill/[id]" options={{ title: 'Drill' }} />
             <Stack.Screen name="gaps/[id]" options={{ title: 'Gaps' }} />
+            <Stack.Screen name="games" options={{ title: 'Your games' }} />
             <Stack.Screen name="backup" options={{ title: 'Backup and restore' }} />
             <Stack.Screen name="book" options={{ title: 'Opening book' }} />
             <Stack.Screen name="licenses" options={{ title: 'About and licences' }} />

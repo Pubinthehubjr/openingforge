@@ -8,7 +8,7 @@ import { EnginePanel } from '../../components/EnginePanel';
 import { LockableScrollView } from '../../components/ScrollLock';
 import { Chess } from 'chess.js';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupView, parseKey } from '../../lib/groups';
-import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
+import { MoveInput, ROOT_ID, isUserMove, moveLabel, pathTo } from '../../lib/repertoire';
 import { dueCount, extendLine, nextDueLabel, pickDrillLine, recordDrillAnswer } from '../../lib/srs';
 import { useRepertoires } from '../../lib/store';
 import { colors } from '../../theme';
@@ -16,7 +16,9 @@ import { colors } from '../../theme';
 type Feedback = { kind: 'idle' } | { kind: 'right' } | { kind: 'wrong'; tried: string };
 
 export default function Drill() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `focus` (position ids, comma-separated) drills those positions first, as the Your games screen does.
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
+  const queue = useRef(focus ? focus.split(',') : []);
   const { get, update: updateSide } = useRepertoires();
   // "w" drills every White line, "w:Italian Game" only that opening's lines.
   const key = parseKey(id ?? '');
@@ -44,16 +46,30 @@ export default function Drill() {
   const [showAnswer, setShowAnswer] = useState(false);
   const [practice, setPractice] = useState(false);
   const [engineOn, setEngineOn] = useState(false);
+  // Moves before this one are played for you, to reach the position being drilled.
+  const [autoUntil, setAutoUntil] = useState(0);
+  const [focused, setFocused] = useState(false);
   const [stats, setStats] = useState({ right: 0, wrong: 0, lines: 0 });
   const started = useRef(false);
 
   const startLine = useCallback(
     (forcePractice?: boolean) => {
       if (!rep) return;
-      const due = dueCount(rep) > 0;
-      const usePractice = forcePractice ?? !due;
-      setPractice(usePractice);
-      setLine(pickDrillLine(rep, Date.now(), Math.random, !usePractice));
+      let target = queue.current.shift();
+      while (target && !rep.nodes[target]?.children.length) target = queue.current.shift();
+      setFocused(!!target);
+      if (target) {
+        const before = pathTo(rep, target).map((n) => n.id);
+        setPractice(false);
+        setAutoUntil(before.length);
+        setLine([...before, ...extendLine(rep, target)]);
+      } else {
+        const due = dueCount(rep) > 0;
+        const usePractice = forcePractice ?? !due;
+        setPractice(usePractice);
+        setAutoUntil(0);
+        setLine(pickDrillLine(rep, Date.now(), Math.random, !usePractice));
+      }
       setPos(0);
       setFeedback({ kind: 'idle' });
       setMissed(new Set());
@@ -74,14 +90,14 @@ export default function Drill() {
   const current = rep?.nodes[currentId];
   const nextId = line[pos];
   const finished = !!rep && line.length > 0 && pos >= line.length;
-  const userToMove = !!rep && !!nextId && isUserMove(rep, nextId);
+  const userToMove = !!rep && !!nextId && pos >= autoUntil && isUserMove(rep, nextId);
 
-  // Play the opponent's moves automatically.
+  // Play the opponent's moves automatically, and everything before the position being drilled.
   useEffect(() => {
     if (!rep || !nextId || userToMove) return;
-    const t = setTimeout(() => setPos((p) => p + 1), pos === 0 ? 400 : 650);
+    const t = setTimeout(() => setPos((p) => p + 1), pos < autoUntil ? 300 : pos === 0 ? 400 : 650);
     return () => clearTimeout(t);
-  }, [rep, nextId, userToMove, pos]);
+  }, [rep, nextId, userToMove, pos, autoUntil]);
 
   const onMove = useCallback(
     (move: MoveInput) => {
@@ -168,13 +184,15 @@ export default function Drill() {
     ? missed.size === 0
       ? 'Line complete, no mistakes.'
       : `Line complete. You missed ${missed.size === 1 ? '1 move, which' : `${missed.size} moves, which`} will come back in 10 minutes.`
-    : !userToMove
-      ? 'Opponent is moving…'
-      : feedback.kind === 'wrong'
-        ? 'Not in your repertoire. Try again.'
-        : feedback.kind === 'right'
-          ? 'Correct! Your move.'
-          : 'Your move.';
+    : pos < autoUntil
+      ? 'Playing up to where you left your line…'
+      : !userToMove
+        ? 'Opponent is moving…'
+        : feedback.kind === 'wrong'
+          ? 'Not in your repertoire. Try again.'
+          : feedback.kind === 'right'
+            ? 'Correct! Your move.'
+            : 'Your move.';
 
   const playedSoFar = line.slice(0, pos).map((nid, i) => moveLabel(i + 1, rep.nodes[nid].san)).join(' ');
 
@@ -183,7 +201,7 @@ export default function Drill() {
       <Stack.Screen options={{ title: `Drill: ${title}` }} />
       <LockableScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.statusRow}>
-          <Text style={styles.muted}>{practice ? 'Practice (nothing due)' : `${due} due`}</Text>
+          <Text style={styles.muted}>{focused ? 'From your games' : practice ? 'Practice (nothing due)' : `${due} due`}</Text>
           <Text style={styles.muted}>
             ✓ {stats.right} ✗ {stats.wrong} · {stats.lines} {stats.lines === 1 ? 'line' : 'lines'}
           </Text>

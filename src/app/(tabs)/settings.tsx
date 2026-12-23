@@ -5,6 +5,7 @@ import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ListGroup, ListRow, ScreenTitle, SectionLabel, icons } from '../../components/ui';
 import { openingGroups } from '../../lib/groups';
+import { useGames } from '../../lib/gamesService';
 import { formatTime } from '../../lib/reminders';
 import { updateReminder, useReminderSettings } from '../../lib/reminderService';
 import { BookState, useBookState } from '../../book/bookStore';
@@ -24,6 +25,7 @@ function bookDetail(s: BookState): string {
 export default function Settings() {
   const { repertoires } = useRepertoires();
   const book = useBookState();
+  const { username } = useGames();
   const openings = useMemo(() => openingGroups(repertoires).length, [repertoires]);
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -41,7 +43,7 @@ export default function Settings() {
             last
           />
         </ListGroup>
-        <Text style={styles.note}>Everything stays on this phone. Back up to keep a copy in Files, iCloud Drive or Google Drive.</Text>
+        <Text style={styles.note}>Your lines stay on this phone. Back up to keep a copy in Files, iCloud Drive or Google Drive.</Text>
 
         <Reminder />
 
@@ -57,6 +59,19 @@ export default function Settings() {
           />
         </ListGroup>
         <Text style={styles.note}>The moves people play most from each position, from millions of Lichess games.</Text>
+
+        <SectionLabel>Your games</SectionLabel>
+        <ListGroup>
+          <ListRow
+            icon={icons.games}
+            iconColor="#4CAF7A"
+            title="Lichess games"
+            detail={username ?? 'Not set up'}
+            onPress={() => router.push('/games')}
+            last
+          />
+        </ListGroup>
+        <Text style={styles.note}>Finds where your recent games left your lines. Only your username is sent to Lichess.</Text>
 
         <SectionLabel>About</SectionLabel>
         <ListGroup>

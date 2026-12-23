@@ -6,6 +6,8 @@ import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressBar, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { formatOneIn } from '../../book/bookView';
 import { useGaps } from '../../book/useGaps';
+import { practisedSince } from '../../lib/gameScan';
+import { useGames, useScan } from '../../lib/gamesService';
 import { SIDE_IDS, openingGroups } from '../../lib/groups';
 import { Repertoire, countUserMoves, moveLabel } from '../../lib/repertoire';
 import { learnedCount, relativeTime, trainingSummary } from '../../lib/stats';
@@ -82,6 +84,8 @@ export default function Train() {
 
         {loaded && summary.total > 0 ? <NextGap white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
 
+        {loaded && summary.total > 0 ? <GamesCard white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
+
         {summary.dueRepertoires.length > 0 ? (
           <>
             <SectionLabel>By opening</SectionLabel>
@@ -151,6 +155,35 @@ function NextGap({ white, black }: { white?: Repertoire; black?: Repertoire }) {
         {formatOneIn(Math.max(1, Math.round(1 / gap.chance)))} games
       </Text>
       <Button title="Go to next gap" kind="secondary" icon={icons.chevron} onPress={open} />
+    </Card>
+  );
+}
+
+/** Whether recent Lichess games left your lines, or an invitation to set that up. */
+function GamesCard({ white, black }: { white?: Repertoire; black?: Repertoire }) {
+  const { username, loaded, checking } = useGames();
+  const scan = useScan();
+  if (!loaded) return null;
+  const missed = (scan?.departures ?? []).filter((d) => {
+    const rep = d.side === 'w' ? white : black;
+    return d.by === 'you' && rep && !practisedSince(rep, d);
+  });
+  const games = missed.reduce((n, d) => n + d.games.length, 0);
+  const text = !username
+    ? 'See where your Lichess games left your lines, and drill the moves you missed.'
+    : games > 0
+      ? `You left your lines in ${games} recent ${games === 1 ? 'game' : 'games'}. Drill the ${missed.length === 1 ? 'move' : 'moves'} you missed.`
+      : checking || !scan
+        ? 'Checking your recent games…'
+        : 'No missed moves left to drill from your recent games.';
+  return (
+    <Card style={styles.gap} onPress={() => router.push('/games')}>
+      <View style={styles.repHead}>
+        <Icon name={icons.games} size={14} color={games > 0 ? colors.accent : colors.muted} />
+        <Text style={[type.caption, { flex: 1 }]}>Your games</Text>
+        <Icon name={icons.chevron} size={13} color={colors.faint} />
+      </View>
+      <Text style={type.body}>{text}</Text>
     </Card>
   );
 }
