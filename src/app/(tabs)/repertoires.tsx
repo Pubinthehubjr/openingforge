@@ -44,7 +44,6 @@ export default function Repertoires() {
           <>
             <ScreenTitle
               title="Repertoires"
-              subtitle={groups.length > 0 ? 'Grouped by opening · long-press to delete' : undefined}
               action={{ icon: icons.add, label: 'Add a line', onPress: () => setCreating(true) }}
             />
             {groups.length > 0 ? <MistakesCard /> : null}
@@ -147,17 +146,15 @@ function GroupCard({ item, side }: { item: OpeningGroup; side?: Repertoire }) {
             disabled={gaps?.length === 0}
             onPress={() => router.push(`/gaps/${href}`)}
           />
-          <CardButton title="Drill" label={`Drill ${rep.name}`} primary disabled={total === 0} onPress={() => router.push(`/drill/${href}`)} />
         </View>
       </View>
     </Card>
   );
 }
 
-function CardButton({ title, label, primary, disabled, onPress }: {
+function CardButton({ title, label, disabled, onPress }: {
   title: string;
   label: string;
-  primary?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }) {
@@ -168,9 +165,9 @@ function CardButton({ title, label, primary, disabled, onPress }: {
       disabled={disabled}
       onPress={onPress}
       hitSlop={{ top: 8, bottom: 8 }}
-      style={({ pressed }) => [styles.action, primary && styles.actionPrimary, disabled && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.action, disabled && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
     >
-      <Text style={[styles.actionText, primary && { color: colors.onAccent }]}>{title}</Text>
+      <Text style={styles.actionText}>{title}</Text>
     </Pressable>
   );
 }
@@ -186,6 +183,5 @@ const styles = StyleSheet.create({
   next: { color: colors.faint, fontSize: 13 },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   action: { flex: 1, alignItems: 'center', backgroundColor: colors.cardAlt, paddingVertical: 7, borderRadius: radius.pill },
-  actionPrimary: { backgroundColor: colors.accent },
   actionText: { color: colors.text, fontWeight: '700', fontSize: 13 },
 });

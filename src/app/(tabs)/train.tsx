@@ -11,7 +11,7 @@ import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
 
 /** Every opening, the longest untrained first. Tap one to drill it. */
-export default function Train() {
+export default function DrillTab() {
   const { repertoires, loaded } = useRepertoires();
   const [creating, setCreating] = useState(false);
   // Refreshed whenever the tab is opened, so "3 days ago" and the due counts are right.
@@ -26,11 +26,11 @@ export default function Train() {
         keyExtractor={(r) => r.opening.key}
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
-        ListHeaderComponent={<ScreenTitle title="Train" subtitle={rows.length > 0 ? 'Longest untrained first' : undefined} />}
+        ListHeaderComponent={<ScreenTitle title="Drill" />}
         ListEmptyComponent={
           loaded ? (
             <Card style={{ gap: space.md, padding: space.xl }}>
-              <Text style={type.title}>Nothing to train yet</Text>
+              <Text style={type.title}>Nothing to drill yet</Text>
               <Text style={type.callout}>Add a line you want to know, then come back here to drill it.</Text>
               <Button title="Add a line" icon={icons.add} onPress={() => setCreating(true)} />
             </Card>

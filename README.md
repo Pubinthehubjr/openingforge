@@ -17,13 +17,13 @@ they stick.
 
 - **Home**: how many moves are due today, roughly how long they will take, your next gap, and what your
   recent games missed. One tap starts the review.
-- **Train**: every opening you know, the longest untrained first.
+- **Drill**: every opening you know, the longest untrained first.
 - **Repertoires** for White or Black, each with a board preview of its main line and its progress.
 - **Board editor**: tap a piece, then a square. Every move becomes part of a tree, so going back and
   playing something else creates a branch. Promote any branch to the main line, delete moves, add notes.
 - **Stockfish 19** (lite NNUE) runs on the phone, offline: evaluation, the top 3 lines, and an arrow for
   the best move. Tap a line to add its move to your repertoire.
-- **Drills**: the app plays your opponent's moves and you answer with yours. Each of your moves is a
+- **How drills work**: the app plays your opponent's moves and you answer with yours. Each of your moves is a
   flashcard on an SM-2 style schedule: misses come back in minutes, correct answers come back after
   1 day, 3 days and then further apart.
 - **Your real games**: enter a Lichess username to see where your recent games left your lines, and
@@ -66,7 +66,7 @@ The same checks run on GitHub for every push.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/app/` | Screens (Expo Router). `(tabs)/` holds Home, Train, Repertoires, Spar and Settings; the editor, drill, backup and licences screens open on top. |
+| `src/app/` | Screens (Expo Router). `(tabs)/` holds Home, Drill (`train.tsx`), Repertoires, Spar and Settings; the editor, drill, backup and licences screens open on top. |
 | `src/components/` | The board, engine panel, move list, and shared UI parts in `ui.tsx`. |
 | `src/theme.ts` | Design tokens: colours, spacing, corner radii and text styles. |
 | `src/lib/` | The move tree and PGN (`repertoire.ts`), spaced repetition (`srs.ts`), training stats (`stats.ts`), backups (`backup.ts`), and saving to the device (`store.tsx`). |

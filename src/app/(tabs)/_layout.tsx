@@ -22,7 +22,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="train"
-        options={{ title: 'Train', tabBarIcon: ({ color, size }) => <Icon name={icons.train} color={color} size={size - 2} /> }}
+        options={{ title: 'Drill', tabBarIcon: ({ color, size }) => <Icon name={icons.train} color={color} size={size - 2} /> }}
       />
       <Tabs.Screen
         name="repertoires"

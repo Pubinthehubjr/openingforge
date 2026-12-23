@@ -75,7 +75,7 @@ export default function Spar() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle title="Spar" subtitle="Play a game from your repertoire, from memory" />
+        <ScreenTitle title="Spar" />
         {!loaded ? null : groups.length === 0 ? (
           <Card style={{ gap: space.md }}>
             <Text style={type.headline}>No lines yet</Text>
