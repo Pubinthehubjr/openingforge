@@ -1,4 +1,4 @@
-import { Stack, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -212,16 +212,15 @@ export default function RepertoireEditor() {
         options={{
           title: opening ? cardOf(opening, rep.side) : group?.name ?? `New ${SIDE_NAMES[rep.side]} line`,
           headerRight: () => (
-            <View style={{ flexDirection: 'row', gap: 18 }}>
-              {group ? (
-                <Pressable onPress={() => router.push(`/gaps/${encodeURIComponent(id ?? '')}`)} hitSlop={8}>
-                  <Text style={{ color: colors.accent, fontWeight: '700' }}>Gaps</Text>
-                </Pressable>
-              ) : null}
-              <Pressable onPress={() => router.push(`/drill/${encodeURIComponent(id ?? '')}`)} hitSlop={8}>
-                <Text style={{ color: colors.accent, fontWeight: '700' }}>Drill</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: unsaved === 0 }}
+              disabled={unsaved === 0}
+              onPress={save}
+              hitSlop={8}
+            >
+              <Text style={[styles.save, unsaved === 0 && { color: colors.faint }]}>Save</Text>
+            </Pressable>
           ),
         }}
       />
@@ -266,10 +265,9 @@ export default function RepertoireEditor() {
         {unsaved > 0 ? (
           <View style={[styles.section, styles.saveBar]}>
             <Text style={styles.saveText}>
-              {unsaved} unsaved {unsaved === 1 ? 'move' : 'moves'}
+              {unsaved} unsaved {unsaved === 1 ? 'move' : 'moves'} · tap Save at the top to keep {unsaved === 1 ? 'it' : 'them'}
             </Text>
             <Small label="Discard" onPress={() => setLine((l) => discardUnsaved(l))} />
-            <Small label="Save line" primary onPress={save} />
           </View>
         ) : null}
 
@@ -428,6 +426,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 10,
   },
+  save: { color: colors.accent, fontWeight: '700', fontSize: 16, paddingHorizontal: 6 },
   saveText: { color: colors.text, fontWeight: '600', flex: 1 },
   unsavedLine: { color: colors.accent, fontStyle: 'italic', marginTop: 8, fontSize: 15, lineHeight: 24 },
   unsavedActive: { backgroundColor: colors.accent, color: '#000' },
