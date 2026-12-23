@@ -34,7 +34,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="spar"
-        options={{ title: 'Spar', tabBarIcon: ({ color, size }) => <PawnIcon color={color} size={size} /> }}
+        options={{ title: 'Play', tabBarIcon: ({ color, size }) => <PawnIcon color={color} size={size} /> }}
       />
       <Tabs.Screen
         name="settings"

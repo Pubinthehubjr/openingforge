@@ -31,7 +31,7 @@ they stick.
   drill the moves you missed. No login needed.
 - **Mistake check**: Stockfish looks through your own moves on the phone and points out the ones that
   give away too much, with a better move for each.
-- **Spar**: play a game from memory against real opening moves, then Stockfish. Afterwards, review where
+- **Play**: play a game from memory against real opening moves, then Stockfish. Afterwards, review where
   you left your lines and what your mistakes were.
 - **PGN import and export**, with variations.
 - **Backup and restore** to a file you keep in Files, iCloud Drive, Google Drive or email.
@@ -70,7 +70,7 @@ The same checks run on GitHub for every push.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/app/` | Screens (Expo Router). `(tabs)/` holds Home, Drill (`train.tsx`), Repertoires, Spar and Settings; the editor, drill, backup and licences screens open on top. |
+| `src/app/` | Screens (Expo Router). `(tabs)/` holds Home, Drill (`train.tsx`), Repertoires, Play (`spar.tsx`) and Settings; the editor, drill, backup and licences screens open on top. |
 | `src/components/` | The board, engine panel, move list, and shared UI parts in `ui.tsx`. |
 | `src/theme.ts` | Design tokens: colours, spacing, corner radii and text styles. |
 | `src/lib/` | The move tree and PGN (`repertoire.ts`), spaced repetition (`srs.ts`), training stats (`stats.ts`), backups (`backup.ts`), and saving to the device (`store.tsx`). |
