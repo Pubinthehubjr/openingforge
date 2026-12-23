@@ -34,7 +34,7 @@ import { colors, radius, space, type } from '../../theme';
 
 const RANDOM = 'random';
 /** How long a piece takes to slide to its square, in ms. */
-const SLIDE_MS = 280;
+const SLIDE_MS = 140;
 /** The opponent waits this long after your move before it starts to think, in ms. */
 const PAUSE_MS = 500;
 /** How long it seems to think over a move that needs no thinking, in ms. */
