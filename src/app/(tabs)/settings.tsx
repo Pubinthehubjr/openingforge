@@ -12,7 +12,6 @@ import { BookState, useBookState } from '../../book/bookStore';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
 
-const SOURCE_URL: string = Constants.expoConfig?.extra?.sourceCodeUrl ?? '';
 const VERSION = Constants.expoConfig?.version ?? '';
 
 function bookDetail(s: BookState): string {
@@ -43,7 +42,6 @@ export default function Settings() {
             last
           />
         </ListGroup>
-        <Text style={styles.note}>Your lines stay on this phone. Back up to keep a copy in Files, iCloud Drive or Google Drive.</Text>
 
         <Reminder />
 
@@ -58,7 +56,6 @@ export default function Settings() {
             last
           />
         </ListGroup>
-        <Text style={styles.note}>The moves people play most from each position, from millions of Lichess games.</Text>
 
         <SectionLabel>Your games</SectionLabel>
         <ListGroup>
@@ -71,23 +68,14 @@ export default function Settings() {
             last
           />
         </ListGroup>
-        <Text style={styles.note}>Finds where your recent games left your lines. Only your username is sent to Lichess.</Text>
 
         <SectionLabel>About</SectionLabel>
         <ListGroup>
-          {/* Keep this row: the GPL requires the licence notices to stay easy to find. Never put it behind a paywall. */}
-          <ListRow icon={icons.info} iconColor="#6B7280" title="About and licences" detail={VERSION} onPress={() => router.push('/licenses')} />
-          <ListRow
-            icon={icons.code}
-            iconColor="#4CAF7A"
-            title="Source code"
-            onPress={SOURCE_URL ? () => Linking.openURL(SOURCE_URL) : undefined}
-            last
-          />
+          {/* Keep this row: the GPL requires the licence notices and the link to the source code to stay easy to find. Never put it behind a paywall. */}
+          <ListRow icon={icons.info} iconColor="#6B7280" title="About and licences" detail={VERSION} onPress={() => router.push('/licenses')} last />
         </ListGroup>
         <Text style={styles.note}>
-          OpeningForge is free software under the GNU GPL version 3 or later, and uses the Stockfish chess engine. It is not
-          affiliated with or endorsed by Chess.com or Lichess.
+          OpeningForge is not affiliated with or endorsed by Chess.com or Lichess.
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -137,10 +125,6 @@ function Reminder() {
           />
         ) : null}
       </ListGroup>
-      <Text style={styles.note}>
-        A notification with how many moves are due, only on days when some are. It is made on this phone; nothing is sent
-        anywhere.
-      </Text>
       <TimePicker
         visible={picking}
         hour={settings.hour}

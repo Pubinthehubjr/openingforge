@@ -70,11 +70,6 @@ export default function BookScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <Text style={type.headline}>Opening book</Text>
-          <Text style={styles.p}>
-            Shows the moves people actually play from each position, and how they score, counted from millions of rated
-            Lichess games (no bullet), with a separate count for strong players (2000+).
-          </Text>
-
           {s.kind === 'loading' ? <ActivityIndicator color={colors.accent} /> : null}
 
           {s.kind === 'none' && !s.available ? (
@@ -84,10 +79,7 @@ export default function BookScreen() {
           {s.kind === 'none' && s.available ? (
             <>
               {s.manifest ? (
-                <Text style={styles.muted}>
-                  {millions(s.manifest.positions)} positions from {millions(s.manifest.sourceGames)} games
-                  {s.manifest.months > 1 ? ` over ${s.manifest.months} months` : ''}. Download size {mb(s.manifest.bytes)}.
-                </Text>
+                <Text style={styles.muted}>From {millions(s.manifest.sourceGames)} Lichess games</Text>
               ) : null}
               {s.error ? <Text style={styles.error}>{s.error}</Text> : null}
               {s.manifest ? (
@@ -113,18 +105,12 @@ export default function BookScreen() {
           {s.kind === 'ready' ? (
             <>
               <Text style={styles.muted}>
-                Ready. {millions(s.info.positions)} positions from {millions(s.info.sourceGames)} games
-                {s.info.months > 1 ? ` over ${s.info.months} months` : ''}. A position is included once {s.info.minGames}{' '}
-                games reached it. Uses {mb(s.bytes)} on this phone.
+                From {millions(s.info.sourceGames)} Lichess games · {mb(s.bytes)}
               </Text>
               {s.update ? (
                 <View style={styles.update}>
                   <Text style={type.headline}>A newer book is available</Text>
-                  <Text style={styles.muted}>
-                    {millions(s.update.positions)} positions from {millions(s.update.sourceGames)} games
-                    {s.update.months > 1 ? ` over ${s.update.months} months` : ''}. Download size {mb(s.update.bytes)}. Your
-                    current book keeps working until the new one is ready.
-                  </Text>
+                  <Text style={styles.muted}>From {millions(s.update.sourceGames)} Lichess games</Text>
                   {s.updateError ? <Text style={styles.error}>{s.updateError}</Text> : null}
                   {s.updating ? (
                     <>
@@ -144,10 +130,6 @@ export default function BookScreen() {
             </>
           ) : null}
         </View>
-        <Text style={styles.note}>
-          The book downloads from GitHub, which sees your device's internet address like any website. Game data from the
-          Lichess open database (database.lichess.org), public domain (CC0).
-        </Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -157,10 +139,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
   card: { backgroundColor: colors.card, borderRadius: radius.md, padding: space.lg, gap: space.md },
-  p: { ...type.body },
   muted: { ...type.callout },
   error: { ...type.callout, color: colors.bad },
-  note: { ...type.callout, fontSize: 13, color: colors.faint, marginHorizontal: space.xs },
   update: { backgroundColor: colors.bg, borderRadius: radius.sm, padding: space.md, gap: space.sm, borderWidth: 1, borderColor: colors.accent },
   table: { backgroundColor: colors.bg, borderRadius: radius.sm, padding: space.md, gap: space.xs },
   tr: { flexDirection: 'row' },

@@ -27,7 +27,6 @@ export const icons = {
   check: { ios: 'checkmark.circle.fill', android: 'check_circle' },
   backup: { ios: 'externaldrive.fill', android: 'backup' },
   info: { ios: 'info.circle.fill', android: 'info' },
-  code: { ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
   play: { ios: 'play.fill', android: 'play_arrow' },
   book: { ios: 'book.fill', android: 'menu_book' },
   bell: { ios: 'bell.fill', android: 'notifications' },

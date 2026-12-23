@@ -41,7 +41,8 @@ they stick.
 There is no account and no server. Your repertoires and progress are stored on your phone only, and the
 app collects no analytics. Nothing leaves the device unless you export a PGN or back up to a file, or
 enter a Lichess username so the app can download your public games. Then the username is sent to
-Lichess; your lines are not.
+Lichess; your lines are not. The opening book downloads from GitHub, which sees your internet address like any
+website.
 
 ## Planned
 
