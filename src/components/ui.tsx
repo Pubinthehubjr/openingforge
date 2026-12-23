@@ -34,7 +34,6 @@ export const icons = {
   clock: { ios: 'clock.fill', android: 'schedule' },
   games: { ios: 'magnifyingglass', android: 'search' },
   mistakes: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
-  spar: { ios: 'figure.fencing', android: 'swords' },
 } satisfies Record<string, IconName>;
 
 export function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: ColorValue }) {

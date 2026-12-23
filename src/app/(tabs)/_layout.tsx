@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
 import React from 'react';
 import { StyleSheet } from 'react-native';
+import { PawnIcon } from '../../components/PawnIcon';
 import { Icon, icons } from '../../components/ui';
 import { colors } from '../../theme';
 
@@ -33,7 +34,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="spar"
-        options={{ title: 'Spar', tabBarIcon: ({ color, size }) => <Icon name={icons.spar} color={color} size={size - 2} /> }}
+        options={{ title: 'Spar', tabBarIcon: ({ color, size }) => <PawnIcon color={color} size={size} /> }}
       />
       <Tabs.Screen
         name="settings"
