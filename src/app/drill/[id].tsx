@@ -225,7 +225,7 @@ export default function Drill() {
   const arrows: Arrow[] = [];
   if (userToMove && !over && help) {
     const { from, to } = uciToMove(rep.nodes[nextId].uci);
-    if (help === 'hint') marks[from] = colors.selected;
+    if (help === 'hint') marks[from] = colors.right;
     else arrows.push({ from, to, color: colors.good });
   }
 
