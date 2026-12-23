@@ -5,10 +5,12 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import components from '../legal/components.json';
 import notices from '../legal/notices.json';
+import { Icon, icons } from '../components/ui';
 import { colors } from '../theme';
 
-// The GPL requires the app to show its licence, that there is no warranty, and where to get the
-// source code. scripts/licenses.mjs checks that this screen exists and is linked from the home screen.
+// The GPL requires the app to show a copyright notice, that there is no warranty, that people may share
+// it under the GPL, the licence itself, and where to get the source code. Keep the notice at the top in
+// view; the rest may be collapsed. scripts/licenses.mjs checks that Settings links to this screen.
 
 const SOURCE_URL: string = Constants.expoConfig?.extra?.sourceCodeUrl ?? '';
 const VERSION = Constants.expoConfig?.version ?? '';
@@ -29,6 +31,27 @@ function Expandable({ title, subtitle, text }: { title: string; subtitle?: strin
   );
 }
 
+/** A heading that shows its contents when tapped. Closed to begin with. */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.section}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((o) => !o)}
+        style={styles.sectionHeader}
+      >
+        <Text style={[styles.h2, { flex: 1 }]}>{title}</Text>
+        <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}>
+          <Icon name={icons.chevron} size={13} color={colors.faint} />
+        </View>
+      </Pressable>
+      {open ? <View style={styles.sectionBody}>{children}</View> : null}
+    </View>
+  );
+}
+
 export default function Licenses() {
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
@@ -36,23 +59,22 @@ export default function Licenses() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.h1}>OpeningForge {VERSION}</Text>
         <Text style={styles.p}>
-          OpeningForge is free software: you can redistribute it and/or modify it under the terms of the GNU
-          General Public License as published by the Free Software Foundation, either version 3 of the License,
-          or (at your option) any later version.
-        </Text>
-        <Text style={styles.p}>
-          This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
-          the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public
-          License below for more details.
+          © 2026 the OpeningForge developers. Free software you may share and change under the GNU GPL, version 3 or later
+          (see Licence below). It comes with no warranty.
         </Text>
 
-        <Text style={styles.h2}>Source code</Text>
-        <Text style={styles.p}>The complete source code of this app, for this and every published version:</Text>
-        <Pressable onPress={() => Linking.openURL(SOURCE_URL)}>
-          <Text style={styles.link}>{SOURCE_URL}</Text>
-        </Pressable>
+        <Section title="Licence">
+          <Text style={styles.licenseText}>{notices.gplText}</Text>
+        </Section>
 
-        <Text style={styles.h2}>Included software</Text>
+        <Section title="Source code">
+          <Text style={styles.p}>The complete source code of every version of this app:</Text>
+          <Pressable onPress={() => Linking.openURL(SOURCE_URL)}>
+            <Text style={styles.link}>{SOURCE_URL}</Text>
+          </Pressable>
+        </Section>
+
+        <Section title="Included software">
         {components.map((c) => (
           <View key={c.name} style={styles.item}>
             <Text style={styles.itemTitle}>{c.name}</Text>
@@ -66,14 +88,13 @@ export default function Licenses() {
             </Pressable>
           </View>
         ))}
+        </Section>
 
-        <Text style={styles.h2}>Open-source libraries</Text>
-        {notices.packages.map((p) => (
-          <Expandable key={p.name} title={p.name} subtitle={`${p.version} · ${p.license}`} text={p.licenseText} />
-        ))}
-
-        <Text style={styles.h2}>Licence</Text>
-        <Expandable title="GNU General Public License, version 3" text={notices.gplText} />
+        <Section title="Open-source libraries">
+          {notices.packages.map((p) => (
+            <Expandable key={p.name} title={p.name} subtitle={`${p.version} · ${p.license}`} text={p.licenseText} />
+          ))}
+        </Section>
       </ScrollView>
     </SafeAreaView>
   );
@@ -83,12 +104,15 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, gap: 10, paddingBottom: 40 },
   h1: { color: colors.text, fontSize: 22, fontWeight: '700' },
-  h2: { color: colors.text, fontSize: 17, fontWeight: '700', marginTop: 14 },
+  h2: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  section: { backgroundColor: colors.card, borderRadius: 12 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14 },
+  sectionBody: { paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
   p: { color: colors.text, fontSize: 14, lineHeight: 20 },
   muted: { color: colors.muted, fontSize: 13 },
   small: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   link: { color: colors.accent, fontSize: 14 },
-  item: { backgroundColor: colors.card, borderRadius: 10, padding: 12, gap: 4 },
+  item: { backgroundColor: colors.cardAlt, borderRadius: 10, padding: 12, gap: 4 },
   itemHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   itemTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
   licenseText: { color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 8, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },

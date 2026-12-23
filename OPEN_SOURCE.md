@@ -16,11 +16,13 @@ if the app starts earning real money or anyone complains.
    released version (`v1.0.0`, `v1.1.0` and so on).
 3. **The app shows its licence.** The **About and licences** screen (`src/app/licenses.tsx`, linked
    from the Settings tab) shows:
-   - that the app is GPL software and comes with no warranty
+   - a short notice, always in view: copyright, that people may share the app under the GPL, no warranty
    - where the source code is
    - credits for Stockfish and the chess pieces
    - the licence of every library in the app
    - the full GPL text
+
+   These last four can be collapsed until tapped.
 4. **Everything we include must be compatible with the GPL.** MIT, BSD, Apache-2.0, ISC and MPL-2.0 are
    fine. Proprietary code, "non-commercial" licences and GPL-2.0-only code are not. Ask first if unsure.
 5. **Code copied into the repo keeps its credits and a pointer to its source.** These are recorded in
