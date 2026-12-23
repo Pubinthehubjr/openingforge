@@ -1,4 +1,4 @@
-import { cardOf, lineOpening } from './openings';
+import { cardOf, lineOpening, openingName } from './openings';
 import { CardState, MoveNode, ROOT_ID, Repertoire, START_FEN, Side, keepTrained, newCard, pathTo } from './repertoire';
 
 /**
@@ -198,6 +198,23 @@ export function openingGroups(reps: Repertoire[]): OpeningGroup[] {
       return { key, group, view: { ...groupView(rep, group), id: key } };
     });
   });
+}
+
+/**
+ * The picture for an opening's card: the earliest position on its lines that has the opening's name,
+ * such as 1. d4 d5 2. c4 for the Queen's Gambit. Undefined if no position has it, as for OTHER.
+ */
+export function openingFen(rep: Repertoire, group: Group): string | undefined {
+  let level = [ROOT_ID];
+  while (level.length) {
+    for (const id of level) {
+      const { fen } = rep.nodes[id];
+      const name = openingName(fen);
+      if (name && cardOf(name, group.side) === group.name) return fen;
+    }
+    level = level.flatMap((id) => rep.nodes[id].children.filter((c) => group.nodes.has(c)));
+  }
+  return undefined;
 }
 
 /** Where a group's lines part ways: the last move all of them share (the root if they share none). */

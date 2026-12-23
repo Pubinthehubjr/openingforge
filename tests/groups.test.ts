@@ -11,6 +11,7 @@ import {
   groupsOf,
   mergeBySide,
   openingGroups,
+  openingFen,
   parseKey,
 } from '../src/lib/groups';
 import { cardOf, familyOf, lineOpening, openingName } from '../src/lib/openings';
@@ -167,4 +168,14 @@ test('close relatives share a card', () => {
   assert.equal(cardOf("King's Indian Attack, with e6", 'w'), "King's Indian Attack");
   assert.equal(cardOf('Vienna Gambit, with Max Lange Defense: Knight Variation', 'w'), 'Vienna Game');
   assert.equal(cardOf("Queen's Pawn Game: London System", 'w'), 'London System');
+});
+
+test('a card shows where its opening first gets its name', () => {
+  const rep = lines(emptySide('w', 0), 'd4 d5 c4 dxc4 e4', 'd4 d5 c4 c6 Nf3', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3', 'd4 d5 Bf4 Nf6');
+  const fen = (name: string) => openingFen(rep, groupsOf(rep).find((g) => g.name === name)!);
+  assert.equal(fen("Queen's Gambit"), fensOf('d4 d5 c4').at(-1));
+  assert.equal(fen('Italian Game'), fensOf('e4 e5 Nf3 Nc6 Bc4').at(-1));
+  assert.equal(fen('London System'), fensOf('d4 d5 Bf4').at(-1));
+  const black = lines(emptySide('b', 0), 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6');
+  assert.equal(openingFen(black, groupsOf(black)[0]), fensOf('d4 d5 c4 c6').at(-1));
 });

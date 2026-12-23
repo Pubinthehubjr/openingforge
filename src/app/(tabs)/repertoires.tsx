@@ -6,7 +6,7 @@ import { Board } from '../../components/Board';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
 import { useGaps } from '../../book/useGaps';
-import { OpeningGroup, SIDE_IDS, deleteGroup, openingGroups } from '../../lib/groups';
+import { OpeningGroup, SIDE_IDS, deleteGroup, openingFen, openingGroups } from '../../lib/groups';
 import { Repertoire, countUserMoves } from '../../lib/repertoire';
 import { dueCount, nextDueLabel } from '../../lib/srs';
 import { learnedCount, mainLineFen } from '../../lib/stats';
@@ -123,7 +123,7 @@ function GroupCard({ item, side, onLongPress }: { item: OpeningGroup; side?: Rep
   return (
     <Card onPress={() => router.push(`/rep/${href}`)} onLongPress={onLongPress} style={styles.card}>
       <View style={styles.preview} pointerEvents="none">
-        <Board fen={mainLineFen(rep)} size={PREVIEW} orientation={rep.side} coordinates={false} />
+        <Board fen={openingFen(rep, item.group) ?? mainLineFen(rep)} size={PREVIEW} orientation={rep.side} coordinates={false} />
       </View>
       <View style={styles.body}>
         <Text style={type.headline} numberOfLines={1}>
