@@ -9,7 +9,7 @@ export const EXAMPLE_LINES = [
   'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1',
   'e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7 O-O O-O Re1 d6 c3',
   'e4 e5 Nf3 Nc6 Bc4 h6 O-O Nf6 d3 d6 c3',
-  'e4 e5 Nf3 Nc6 Bc4 d6 c3 Nf6 d3 Be7 O-O',
+  'e4 e5 Nf3 Nc6 Bc4 d6 c3 Be7 O-O Nf6 d3',
   'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxd4 exd4 O-O',
 ];
 
