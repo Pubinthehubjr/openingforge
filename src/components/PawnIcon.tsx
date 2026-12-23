@@ -1,13 +1,15 @@
 import React from 'react';
 import type { ColorValue } from 'react-native';
-import { SvgXml } from 'react-native-svg';
-import { PIECE_SVGS } from './pieceSvgs';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-/** The board's own pawn as a one-colour icon, since neither phone's icon set has a chess piece. */
-const PAWN = PIECE_SVGS.wp
-  .replace('viewBox="0 0 45 45"', 'viewBox="7 6 31 36"')
-  .replace(/(fill|stroke)="#[0-9a-f]+"/g, '$1="currentColor"');
-
+/** A slim pawn, drawn for this app, since neither phone's icon set has a chess piece. */
 export function PawnIcon({ size, color }: { size: number; color: ColorValue }) {
-  return <SvgXml xml={PAWN} width={size} height={size} color={color} />;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <Circle cx={12} cy={5.4} r={3.5} />
+      <Rect x={8.3} y={9.5} width={7.4} height={1.7} rx={0.85} />
+      <Path d="M10.4 11.9h3.2c0 3 .8 5 2.5 6.6H7.9c1.7-1.6 2.5-3.6 2.5-6.6z" />
+      <Rect x={6.4} y={19.2} width={11.2} height={2.7} rx={1.1} />
+    </Svg>
+  );
 }
