@@ -1,5 +1,5 @@
 import { cardOf, lineOpening } from './openings';
-import { CardState, MoveNode, ROOT_ID, Repertoire, START_FEN, Side, newCard, pathTo } from './repertoire';
+import { CardState, MoveNode, ROOT_ID, Repertoire, START_FEN, Side, keepTrained, newCard, pathTo } from './repertoire';
 
 /**
  * The user's lines live in one repertoire per side (ids "w" and "b"). The app shows them grouped by
@@ -105,7 +105,7 @@ export function deleteGroup(rep: Repertoire, name: string, now = Date.now()): Re
     if (!gone.has(id)) nodes[id] = gone.size ? { ...n, children: n.children.filter((c) => !gone.has(c)) } : n;
   }
   const cards = Object.fromEntries(Object.entries(rep.cards).filter(([id]) => !gone.has(id)));
-  return { ...rep, nodes, cards, updatedAt: now };
+  return { ...rep, nodes, cards, ...keepTrained(rep, nodes), updatedAt: now };
 }
 
 /**
@@ -129,6 +129,7 @@ export function mergeBySide(list: Repertoire[], now = Date.now()): Repertoire[] 
 function mergeTree(into: Repertoire, src: Repertoire, now: number): Repertoire {
   const nodes = { ...into.nodes };
   const cards = { ...into.cards };
+  const trained = { ...into.trained };
   let n = 0;
   const walk = (srcId: string, intoId: string) => {
     for (const childId of src.nodes[srcId]?.children ?? []) {
@@ -152,11 +153,14 @@ function mergeTree(into: Repertoire, src: Repertoire, now: number): Repertoire {
       } else if (!cards[targetId] && turnIsUser(src, srcId)) {
         cards[targetId] = newCard(now);
       }
+      const drilled = src.trained?.[childId];
+      if (drilled) trained[targetId] = Math.max(drilled, trained[targetId] ?? 0);
       walk(childId, targetId);
     }
   };
   walk(ROOT_ID, ROOT_ID);
-  return { ...into, nodes, cards, updatedAt: Math.max(into.updatedAt, src.updatedAt) };
+  const dates = Object.keys(trained).length ? { trained } : {};
+  return { ...into, nodes, cards, ...dates, updatedAt: Math.max(into.updatedAt, src.updatedAt) };
 }
 
 const turnIsUser = (rep: Repertoire, parentId: string) => rep.nodes[parentId].fen.split(' ')[1] === rep.side;

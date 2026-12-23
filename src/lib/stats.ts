@@ -1,3 +1,4 @@
+import type { OpeningGroup } from './groups';
 import { ROOT_ID, Repertoire, countUserMoves } from './repertoire';
 import { dueCount } from './srs';
 
@@ -56,4 +57,44 @@ export function relativeTime(ms: number, now = Date.now()): string {
   if (hours < 24) return `in ${hours} h`;
   const days = Math.round(hours / 24);
   return days === 1 ? 'tomorrow' : `in ${days} days`;
+}
+
+/** Notes that a line was drilled to its end. */
+export function recordTrained(rep: Repertoire, leafId: string, now = Date.now()): Repertoire {
+  return rep.nodes[leafId] ? { ...rep, trained: { ...rep.trained, [leafId]: now } } : rep;
+}
+
+export interface TrainRow {
+  opening: OpeningGroup;
+  due: number;
+  /** When it was last trained, or null if it never was. */
+  lastTrained: number | null;
+}
+
+/**
+ * Every opening, the longest untrained first and those never trained before that. Openings share their
+ * first moves, so practising a move only counts for an opening if no other opening has that move.
+ */
+export function trainRows(groups: OpeningGroup[], now = Date.now()): TrainRow[] {
+  const uses = new Map<string, number>();
+  for (const { group } of groups) for (const id of group.nodes) uses.set(`${group.side}${id}`, (uses.get(`${group.side}${id}`) ?? 0) + 1);
+  return groups
+    .map((opening): TrainRow => {
+      const { group, view } = opening;
+      let last = 0;
+      for (const id of group.nodes) {
+        if (uses.get(`${group.side}${id}`) !== 1) continue;
+        last = Math.max(last, view.trained?.[id] ?? 0, view.cards[id]?.lastReviewed ?? 0);
+      }
+      return { opening, due: dueCount(view, now), lastTrained: last || null };
+    })
+    .sort((a, b) => (a.lastTrained ?? 0) - (b.lastTrained ?? 0) || b.due - a.due || a.opening.group.name.localeCompare(b.opening.group.name));
+}
+
+/** "Today", "Yesterday", "5 days ago" or "Never", by calendar day. */
+export function trainedLabel(ms: number | null, now = Date.now()): string {
+  if (ms === null) return 'Never';
+  const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.max(0, Math.round((midnight(now) - midnight(ms)) / 86_400_000));
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
 }

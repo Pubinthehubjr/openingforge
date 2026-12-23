@@ -39,6 +39,8 @@ export interface Repertoire {
   nodes: Record<string, MoveNode>;
   /** Keyed by the node id of the user's move. */
   cards: Record<string, CardState>;
+  /** When each line was last drilled to its end (epoch ms), keyed by the id of its last move then. */
+  trained?: Record<string, number>;
   createdAt: number;
   updatedAt: number;
 }
@@ -126,6 +128,12 @@ export function newCard(now = Date.now()): CardState {
   return { due: now, interval: 0, ease: 2.5, reps: 0, lapses: 0 };
 }
 
+/** The drill dates of the moves still in `nodes`, to spread into a changed repertoire. */
+export function keepTrained(rep: Repertoire, nodes: Record<string, MoveNode>): Pick<Repertoire, 'trained'> {
+  if (!rep.trained) return {};
+  return { trained: Object.fromEntries(Object.entries(rep.trained).filter(([id]) => nodes[id])) };
+}
+
 /** Removes a node and everything after it. The root cannot be deleted. */
 export function deleteNode(rep: Repertoire, nodeId: string, now = Date.now()): Repertoire {
   const node = rep.nodes[nodeId];
@@ -143,7 +151,7 @@ export function deleteNode(rep: Repertoire, nodeId: string, now = Date.now()): R
   }
   const parent = nodes[node.parentId];
   nodes[node.parentId] = { ...parent, children: parent.children.filter((c) => c !== nodeId) };
-  return { ...rep, nodes, cards, updatedAt: now };
+  return { ...rep, nodes, cards, ...keepTrained(rep, nodes), updatedAt: now };
 }
 
 /** Moves a node to the front of its siblings so it becomes the main line. */

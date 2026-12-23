@@ -88,6 +88,7 @@ function checkRepertoire(r: unknown, index: number): Repertoire {
   for (const [id, c] of Object.entries(r.cards)) {
     if (!(id in nodes) || !checkCard(c)) throw bad('drill progress is invalid');
   }
+  if (r.trained !== undefined && !(isObject(r.trained) && Object.values(r.trained).every(isNum))) throw bad('training dates are invalid');
   return r as unknown as Repertoire;
 }
 

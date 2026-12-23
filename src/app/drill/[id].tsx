@@ -10,6 +10,7 @@ import { Chess } from 'chess.js';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupView, parseKey } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel, pathTo } from '../../lib/repertoire';
 import { dueCount, extendLine, nextDueLabel, pickDrillLine, recordDrillAnswer } from '../../lib/srs';
+import { recordTrained } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
 import { colors } from '../../theme';
 
@@ -141,7 +142,12 @@ export default function Drill() {
   );
 
   useEffect(() => {
-    if (finished) setStats((s) => ({ ...s, lines: s.lines + 1 }));
+    if (!finished) return;
+    setStats((s) => ({ ...s, lines: s.lines + 1 }));
+    const leaf = line[line.length - 1];
+    updateSide(sideId, (r) => recordTrained(r, leaf));
+    // Only when a line is finished, not when it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished]);
 
   const lastMove = useMemo(() => (current?.uci ? uciToMove(current.uci) : null), [current]);

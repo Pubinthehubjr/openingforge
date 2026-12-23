@@ -5,7 +5,7 @@ branch you need, check each position with Stockfish, and drill your lines with s
 they stick.
 
 <p align="center">
-  <img src="docs/screenshots/train.png" width="200" alt="Train tab: moves due today, progress and repertoires to review" />
+  <img src="docs/screenshots/train.png" width="200" alt="Moves due today, progress and repertoires to review" />
   <img src="docs/screenshots/repertoires.png" width="200" alt="Repertoires tab with board previews and progress" />
   <img src="docs/screenshots/editor.png" width="200" alt="Repertoire editor with Stockfish analysis and the move tree" />
   <img src="docs/screenshots/drill.png" width="200" alt="Drill: play your move from memory" />
@@ -15,8 +15,9 @@ they stick.
 
 ## Features
 
-- **Train**: one screen tells you how many moves are due today, roughly how long they will take, and
-  how much of your repertoire you have learned. One tap starts the review.
+- **Home**: how many moves are due today, roughly how long they will take, your next gap, and what your
+  recent games missed. One tap starts the review.
+- **Train**: every opening you know, the longest untrained first.
 - **Repertoires** for White or Black, each with a board preview of its main line and its progress.
 - **Board editor**: tap a piece, then a square. Every move becomes part of a tree, so going back and
   playing something else creates a branch. Promote any branch to the main line, delete moves, add notes.
@@ -41,7 +42,7 @@ Lichess; your lines are not.
 
 ## Planned
 
-- A tournament calendar with a countdown on the Train screen.
+- A tournament calendar with a countdown on the Home screen.
 - Chess.com games, only with Chess.com's written permission.
 
 OpeningForge is an independent project. It is **not affiliated with, endorsed by or sponsored by
@@ -65,7 +66,7 @@ The same checks run on GitHub for every push.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/app/` | Screens (Expo Router). `(tabs)/` holds Train, Repertoires and Settings; the editor, drill, backup and licences screens open on top. |
+| `src/app/` | Screens (Expo Router). `(tabs)/` holds Home, Train, Repertoires, Spar and Settings; the editor, drill, backup and licences screens open on top. |
 | `src/components/` | The board, engine panel, move list, and shared UI parts in `ui.tsx`. |
 | `src/theme.ts` | Design tokens: colours, spacing, corner radii and text styles. |
 | `src/lib/` | The move tree and PGN (`repertoire.ts`), spaced repetition (`srs.ts`), training stats (`stats.ts`), backups (`backup.ts`), and saving to the device (`store.tsx`). |

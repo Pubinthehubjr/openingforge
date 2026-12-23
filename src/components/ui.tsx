@@ -14,6 +14,7 @@ export interface IconName {
 
 /** Common icons, as an Apple SF Symbol and the matching Google Material Symbol. */
 export const icons = {
+  home: { ios: 'house.fill', android: 'home' },
   train: { ios: 'bolt.fill', android: 'bolt' },
   repertoires: { ios: 'books.vertical.fill', android: 'library_books' },
   settings: { ios: 'gearshape.fill', android: 'settings' },

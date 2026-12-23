@@ -18,6 +18,10 @@ export default function TabLayout() {
     >
       <Tabs.Screen
         name="index"
+        options={{ title: 'Home', tabBarIcon: ({ color, size }) => <Icon name={icons.home} color={color} size={size - 2} /> }}
+      />
+      <Tabs.Screen
+        name="train"
         options={{ title: 'Train', tabBarIcon: ({ color, size }) => <Icon name={icons.train} color={color} size={size - 2} /> }}
       />
       <Tabs.Screen

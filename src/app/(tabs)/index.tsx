@@ -3,14 +3,14 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddLineSheet } from '../../components/AddLineSheet';
-import { Button, Card, Icon, ProgressBar, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
+import { Button, Card, Icon, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { formatOneIn } from '../../book/bookView';
 import { useGaps } from '../../book/useGaps';
 import { practisedSince } from '../../lib/gameScan';
 import { useGames, useScan } from '../../lib/gamesService';
 import { SIDE_IDS, openingGroups } from '../../lib/groups';
-import { Repertoire, countUserMoves, moveLabel } from '../../lib/repertoire';
-import { learnedCount, relativeTime, trainingSummary } from '../../lib/stats';
+import { Repertoire, moveLabel } from '../../lib/repertoire';
+import { relativeTime, trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
 
@@ -18,7 +18,7 @@ function today(): string {
   return new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-export default function Train() {
+export default function Home() {
   const { repertoires, loaded, get } = useRepertoires();
   const [creating, setCreating] = useState(false);
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
@@ -29,7 +29,7 @@ export default function Train() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle title="Train" subtitle={today()} />
+        <ScreenTitle title="Home" subtitle={today()} />
 
         {!loaded ? null : summary.total === 0 ? (
           <Card style={styles.hero}>
@@ -85,32 +85,6 @@ export default function Train() {
         {loaded && summary.total > 0 ? <NextGap white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
 
         {loaded && summary.total > 0 ? <GamesCard white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
-
-        {summary.dueRepertoires.length > 0 ? (
-          <>
-            <SectionLabel>By opening</SectionLabel>
-            <View style={{ gap: space.sm }}>
-              {summary.dueRepertoires.map(({ rep, due }) => {
-                const total = countUserMoves(rep);
-                return (
-                  <Card key={rep.id} onPress={() => router.push(`/drill/${encodeURIComponent(rep.id)}`)} style={styles.repRow}>
-                    <SideDot side={rep.side} />
-                    <View style={{ flex: 1, gap: 6 }}>
-                      <View style={styles.repHead}>
-                        <Text style={[type.headline, { flex: 1 }]} numberOfLines={1}>
-                          {rep.name}
-                        </Text>
-                        <Text style={styles.dueText}>{due} due</Text>
-                      </View>
-                      <ProgressBar value={total === 0 ? 0 : learnedCount(rep) / total} />
-                    </View>
-                    <Icon name={icons.chevron} size={13} color={colors.faint} />
-                  </Card>
-                );
-              })}
-            </View>
-          </>
-        ) : null}
 
         {summary.total > 0 ? (
           <>
@@ -212,9 +186,7 @@ const styles = StyleSheet.create({
   },
   ringText: { color: colors.text, fontSize: 17, fontWeight: '800' },
   ringLabel: { color: colors.muted, fontSize: 10, fontWeight: '600' },
-  repRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   repHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  dueText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
   gap: { gap: space.sm, marginTop: space.lg },
   gapLine: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22 },
   stats: { flexDirection: 'row', gap: space.sm },
