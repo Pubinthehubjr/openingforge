@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Board } from '../../components/Board';
+import { SwipeToRemove } from '../../components/SwipeToRemove';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
 import { useGaps } from '../../book/useGaps';
@@ -22,13 +23,12 @@ export default function Repertoires() {
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
 
   const confirmDelete = ({ group }: OpeningGroup) => {
-    const n = group.leaves.length;
     Alert.alert(
-      `Delete ${group.name}?`,
-      `Its ${n === 1 ? 'line' : `${n} lines`} will be removed. Moves your other openings also use are kept.`,
+      `Remove ${group.name}?`,
+      'Its lines will be removed. Lines seen in other openings will still appear there.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => update(SIDE_IDS[group.side], (r) => deleteGroup(r, group.name)) },
+        { text: 'Remove', style: 'destructive', onPress: () => update(SIDE_IDS[group.side], (r) => deleteGroup(r, group.name)) },
       ],
     );
   };
@@ -66,7 +66,9 @@ export default function Repertoires() {
           ) : undefined
         }
         renderItem={({ item }) => (
-          <GroupCard item={item} side={get(SIDE_IDS[item.group.side])} onLongPress={() => confirmDelete(item)} />
+          <SwipeToRemove label={`Remove ${item.group.name}`} onRemove={() => confirmDelete(item)}>
+            <GroupCard item={item} side={get(SIDE_IDS[item.group.side])} />
+          </SwipeToRemove>
         )}
       />
       <AddLineSheet visible={creating} onClose={() => setCreating(false)} />
@@ -112,7 +114,7 @@ function SideGaps({ rep }: { rep?: Repertoire }) {
   );
 }
 
-function GroupCard({ item, side, onLongPress }: { item: OpeningGroup; side?: Repertoire; onLongPress: () => void }) {
+function GroupCard({ item, side }: { item: OpeningGroup; side?: Repertoire }) {
   const rep = item.view;
   const gaps = useGaps(side, item.group);
   const href = encodeURIComponent(item.key);
@@ -121,7 +123,7 @@ function GroupCard({ item, side, onLongPress }: { item: OpeningGroup; side?: Rep
   const due = dueCount(rep);
   const learned = learnedCount(rep);
   return (
-    <Card onPress={() => router.push(`/rep/${href}`)} onLongPress={onLongPress} style={styles.card}>
+    <Card onPress={() => router.push(`/rep/${href}`)} style={styles.card}>
       <View style={styles.preview} pointerEvents="none">
         <Board fen={openingFen(rep, item.group) ?? mainLineFen(rep)} size={PREVIEW} orientation={rep.side} coordinates={false} />
       </View>
