@@ -216,7 +216,7 @@ export default function RepertoireEditor() {
   const firstUnsaved = line.entries.findIndex((e) => !e.savedId);
   const known = new Set((savedId ? rep.nodes[savedId]?.children ?? [] : []).map((c) => rep.nodes[c]?.uci));
   // An arrow for each move saved here.
-  const arrows = [...known].filter((u): u is string => !!u).map((u): Arrow => ({ ...uciToMove(u), color: colors.good }));
+  const arrows = [...known].filter((u): u is string => !!u).map((u): Arrow => ({ ...uciToMove(u), color: colors.good, subtle: true }));
   const playUci = (uci: string) => play({ ...uciToMove(uci), promotion: uci[4] });
 
   return (
