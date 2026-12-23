@@ -98,6 +98,18 @@ function sanOf(fen: string, uci: string): string {
   }
 }
 
+/** The user's score with a move: their wins plus half the draws, 0 to 1. */
+export function scoreFor(row: Pick<BookRow, 'white' | 'draws' | 'black'>, side: 'w' | 'b'): number {
+  return (side === 'w' ? row.white : row.black) + row.draws / 2;
+}
+
+/** How a score reads: near level is "even", and so is one from too few games to tell. */
+export function scoreTone(score: number, games: number): 'good' | 'even' | 'bad' {
+  if (games < 50) return 'even';
+  const pct = Math.round(score * 100);
+  return pct >= 53 ? 'good' : pct <= 47 ? 'bad' : 'even';
+}
+
 /** "1 in 3", "1 in 1,200", "1 in 15K"... */
 export function formatOneIn(n: number): string {
   if (n < 10_000) return `1 in ${n.toLocaleString('en-US')}`;

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getBook, useBookState } from '../book/bookStore';
-import { BookRow, PathStep, Pool, bookView, formatGames, formatOneIn } from '../book/bookView';
+import { BookRow, PathStep, Pool, bookView, formatGames, formatOneIn, scoreFor, scoreTone } from '../book/bookView';
 import { colors, radius } from '../theme';
 
 interface Props {
@@ -71,13 +71,11 @@ export function BookPanel({ path, userSide, known, onPlay }: Props) {
         <Text style={styles.muted}>No games by 2000+ players reached this position.</Text>
       ) : (
         <>
-          <View style={styles.legend}>
-            <Text style={[styles.legendText, { flex: 1 }]}>Move · share of games</Text>
-            <Text style={[styles.legendText, styles.resultsCol]}>Results</Text>
-            {opponentToMove ? <Text style={[styles.legendText, styles.oneInCol]}>You'll meet</Text> : null}
-          </View>
+          <Text style={styles.legendText}>
+            Score is your wins plus half the draws. Bars show White wins, draws and Black wins.
+          </Text>
           {rows.map((r) => (
-            <Row key={r.uci} row={r} known={known?.has(r.uci) ?? false} showOneIn={opponentToMove} onPress={() => onPlay(r.uci)} />
+            <Row key={r.uci} row={r} known={known?.has(r.uci) ?? false} showOneIn={opponentToMove} side={userSide} onPress={() => onPlay(r.uci)} />
           ))}
           {view.rows.length > SHOWN ? (
             <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={6}>
@@ -90,29 +88,48 @@ export function BookPanel({ path, userSide, known, onPlay }: Props) {
   );
 }
 
-function Row({ row, known, showOneIn, onPress }: { row: BookRow; known: boolean; showOneIn: boolean; onPress: () => void }) {
+const TONES = { good: colors.good, even: colors.muted, bad: colors.bad };
+
+function Row({ row, known, showOneIn, side, onPress }: {
+  row: BookRow;
+  known: boolean;
+  showOneIn: boolean;
+  side: 'w' | 'b';
+  onPress: () => void;
+}) {
   const pct = Math.round(row.share * 100);
+  const score = scoreFor(row, side);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
-      <Text style={[styles.san, known && { color: colors.accent }]} numberOfLines={1}>
-        {row.san}
-        {known ? ' ✓' : ''}
-      </Text>
-      <View style={styles.shareCol}>
-        <View style={[styles.shareFill, { width: `${Math.max(2, row.share * 100)}%` }]} />
-        <Text style={styles.shareText}>{pct < 1 ? '<1' : pct}%</Text>
+      <View style={styles.rowHead}>
+        <Text style={[styles.san, known && { color: colors.accent }]} numberOfLines={1}>
+          {row.san}
+          {known ? ' ✓' : ''}
+        </Text>
+        <Text style={styles.share} numberOfLines={1}>
+          {pct < 1 ? '<1' : pct}% of games{showOneIn && row.oneIn ? ` · you'll meet ${formatOneIn(row.oneIn)}` : ''}
+        </Text>
+        <Text style={[styles.score, { color: TONES[scoreTone(score, row.games)] }]}>Score {Math.round(score * 100)}%</Text>
       </View>
-      <View style={[styles.resultsCol, styles.results]}>
-        <View style={{ flex: row.white, backgroundColor: colors.white }} />
-        <View style={{ flex: row.draws, backgroundColor: colors.muted }} />
-        <View style={{ flex: row.black, backgroundColor: colors.black }} />
+      <View style={styles.results}>
+        <Part share={row.white} background={colors.white} color={colors.black} />
+        <Part share={row.draws} background={colors.muted} color={colors.black} />
+        <Part share={row.black} background="#3A3F46" color={colors.white} />
       </View>
-      {showOneIn ? (
-        <Text style={[styles.oneIn, styles.oneInCol]} numberOfLines={1}>
-          {row.oneIn ? formatOneIn(row.oneIn) : '–'}
+    </Pressable>
+  );
+}
+
+/** One result's part of the bar, with its percentage if there is room. */
+function Part({ share, background, color }: { share: number; background: string; color: string }) {
+  return (
+    <View style={[styles.part, { flex: share, backgroundColor: background }]}>
+      {share >= 0.1 ? (
+        <Text style={[styles.partText, { color }]} numberOfLines={1} allowFontScaling={false}>
+          {Math.round(share * 100)}%
         </Text>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -135,22 +152,13 @@ const styles = StyleSheet.create({
   segText: { color: colors.text, fontWeight: '600', fontSize: 12 },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   link: { color: colors.accent, fontWeight: '600', fontSize: 13 },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendText: { color: colors.faint, fontSize: 11 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
-  san: { color: colors.text, fontWeight: '700', width: 62, fontSize: 14 },
-  shareCol: {
-    flex: 1,
-    height: 20,
-    justifyContent: 'center',
-    backgroundColor: colors.cardAlt,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  shareFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: colors.accentSoft },
-  shareText: { color: colors.text, fontSize: 12, fontWeight: '600', paddingLeft: 6, fontVariant: ['tabular-nums'] },
-  resultsCol: { width: 74 },
-  results: { height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', borderWidth: 1, borderColor: colors.border },
-  oneInCol: { width: 66, textAlign: 'right' },
-  oneIn: { color: colors.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+  row: { gap: 5, paddingVertical: 5 },
+  rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  san: { color: colors.text, fontWeight: '700', minWidth: 48, fontSize: 15 },
+  share: { flex: 1, color: colors.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+  score: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  results: { height: 18, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' },
+  part: { alignItems: 'center', justifyContent: 'center' },
+  partText: { fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
