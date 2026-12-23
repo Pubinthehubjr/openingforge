@@ -248,7 +248,14 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
         {squares}
       </View>
       {arrows && arrows.length > 0 ? (
-        <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
+        // Drawn afresh when the arrows change: arrows added to an existing drawing do not always appear.
+        <Svg
+          key={arrows.map((a) => a.from + a.to + (a.color ?? '') + (a.thin ? 't' : '')).join()}
+          width={size}
+          height={size}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        >
           <Defs>
             {arrows.map((a, i) => (
               <Marker key={i} id={`head${i}`} viewBox="0 0 10 10" refX="5" refY="5" markerWidth={a.thin ? 4 : 3} markerHeight={a.thin ? 4 : 3} orient="auto">
