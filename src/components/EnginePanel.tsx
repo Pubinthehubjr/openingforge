@@ -11,10 +11,12 @@ interface Props {
   onAnalysis?: (a: Analysis | null) => void;
   /** Plays the first move of a line when tapped. */
   onPlayLine?: (uci: string) => void;
+  /** Leaves out the evaluation bar, for screens that show an EvalBar beside the board. */
+  hideBar?: boolean;
 }
 
 /** Live Stockfish evaluation of the current position, with the top lines. */
-export function EnginePanel({ fen, enabled, onToggle, onAnalysis, onPlayLine }: Props) {
+export function EnginePanel({ fen, enabled, onToggle, onAnalysis, onPlayLine, hideBar }: Props) {
   const engine = useEngine();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
 
@@ -57,10 +59,12 @@ export function EnginePanel({ fen, enabled, onToggle, onAnalysis, onPlayLine }: 
         <Text style={styles.muted}>Game over in this position.</Text>
       ) : (
         <>
-          <View style={styles.bar}>
-            <View style={[styles.barWhite, { flex: whiteShare }]} />
-            <View style={{ flex: 1 - whiteShare }} />
-          </View>
+          {hideBar ? null : (
+            <View style={styles.bar}>
+              <View style={[styles.barWhite, { flex: whiteShare }]} />
+              <View style={{ flex: 1 - whiteShare }} />
+            </View>
+          )}
           {(analysis?.lines ?? []).map((l) => (
             <Pressable
               key={l.multipv}

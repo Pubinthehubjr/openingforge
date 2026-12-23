@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -16,6 +17,7 @@ import { PathStep } from '../../book/bookView';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { BookPanel } from '../../components/BookPanel';
 import { LockableScrollView } from '../../components/ScrollLock';
+import { EvalBar } from '../../components/EvalBar';
 import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
 import { Analysis } from '../../engine/EngineProvider';
@@ -50,6 +52,9 @@ import {
 import { useRepertoires } from '../../lib/store';
 import { colors } from '../../theme';
 
+/** Width of the evaluation bar beside the board. */
+const EVAL_BAR = 20;
+
 export default function RepertoireEditor() {
   // `at` (a move's node id) and `play` (a move, as UCI) open the editor there, as the Gaps list does.
   const { id, at, play: playAt } = useLocalSearchParams<{ id: string; at?: string; play?: string }>();
@@ -59,12 +64,13 @@ export default function RepertoireEditor() {
   const rep = key ? get(SIDE_IDS[key.side]) : undefined;
   const group = useMemo(() => (rep && key?.name ? findGroup(rep, key.name) : undefined), [rep, key?.name]);
   const { width } = useWindowDimensions();
-  const boardSize = Math.min(width, 520);
+  const boardSize = Math.min(width - EVAL_BAR, 520);
 
   const [line, setLine] = useState<EditorLine>(EMPTY_LINE);
   const [flipped, setFlipped] = useState(false);
   const [engineOn, setEngineOn] = useState(true);
   const [bestArrow, setBestArrow] = useState<Arrow | null>(null);
+  const [score, setScore] = useState<{ cp?: number; mate?: number } | null>(null);
   const [dialog, setDialog] = useState<null | 'comment' | 'import'>(null);
   const [draft, setDraft] = useState('');
 
@@ -88,6 +94,9 @@ export default function RepertoireEditor() {
   const onAnalysis = useCallback((a: Analysis | null) => {
     const uci = a?.lines[0]?.pvUci[0];
     setBestArrow(uci ? { ...uciToMove(uci) } : null);
+    // Between moves the bar keeps the last evaluation until the new one arrives.
+    if (a?.lines[0]) setScore(a.lines[0]);
+    else if (a?.done) setScore(finalScore(a.fen));
   }, []);
 
   const save = useCallback(() => {
@@ -225,7 +234,8 @@ export default function RepertoireEditor() {
         }}
       />
       <LockableScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        <View style={{ alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
+          <EvalBar score={engineOn ? score : null} width={EVAL_BAR} height={boardSize} orientation={orientation} />
           <Board
             fen={fen}
             size={boardSize}
@@ -258,6 +268,7 @@ export default function RepertoireEditor() {
             enabled={engineOn}
             onToggle={() => setEngineOn((v) => !v)}
             onAnalysis={onAnalysis}
+            hideBar
             onPlayLine={playUci}
           />
         </View>
@@ -373,6 +384,12 @@ export default function RepertoireEditor() {
       </Modal>
     </SafeAreaView>
   );
+}
+
+/** The evaluation once the game is over: a win for whoever gave mate, otherwise level. */
+function finalScore(fen: string): { cp?: number; mate?: number } {
+  if (!new Chess(fen).isCheckmate()) return { cp: 0 };
+  return { cp: fen.split(' ')[1] === 'w' ? -10000 : 10000 };
 }
 
 function Ctrl({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
