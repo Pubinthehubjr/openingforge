@@ -10,6 +10,7 @@ import { OpeningGroup, SIDE_IDS, deleteGroup, openingGroups } from '../../lib/gr
 import { Repertoire, countUserMoves } from '../../lib/repertoire';
 import { dueCount, nextDueLabel } from '../../lib/srs';
 import { learnedCount, mainLineFen } from '../../lib/stats';
+import { useMistakes } from '../../lib/mistakesService';
 import { useRepertoires } from '../../lib/store';
 import { colors, radius, space, type } from '../../theme';
 
@@ -46,6 +47,7 @@ export default function Repertoires() {
               subtitle={groups.length > 0 ? 'Grouped by opening · long-press to delete' : undefined}
               action={{ icon: icons.add, label: 'Add a line', onPress: () => setCreating(true) }}
             />
+            {groups.length > 0 ? <MistakesCard /> : null}
             {(['w', 'b'] as const).map((s) =>
               groups.some((g) => g.group.side === s) ? <SideGaps key={s} rep={get(SIDE_IDS[s])} /> : null,
             )}
@@ -69,6 +71,29 @@ export default function Repertoires() {
       />
       <AddLineSheet visible={creating} onClose={() => setCreating(false)} />
     </SafeAreaView>
+  );
+}
+
+/** What the mistake check has found so far, or an invitation to run it. */
+function MistakesCard() {
+  const { loaded, total, checked, mistakes } = useMistakes();
+  if (!loaded || total === 0) return null;
+  const n = mistakes.length;
+  const text =
+    n > 0
+      ? `Mistake check: ${n} ${n === 1 ? 'move' : 'moves'} to look at`
+      : checked === 0
+        ? 'Check your moves for mistakes'
+        : checked < total
+          ? `Mistake check: ${total - checked} ${total - checked === 1 ? 'move' : 'moves'} left to check`
+          : 'Mistake check: no mistakes found';
+  const done = n === 0 && checked === total;
+  return (
+    <Card onPress={() => router.push('/mistakes')} style={styles.sideGaps}>
+      <Icon name={done ? icons.check : icons.mistakes} size={15} color={done ? colors.good : colors.accent} />
+      <Text style={[type.body, { flex: 1 }]}>{text}</Text>
+      <Icon name={icons.chevron} size={13} color={colors.faint} />
+    </Card>
   );
 }
 

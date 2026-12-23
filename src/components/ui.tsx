@@ -28,6 +28,7 @@ export const icons = {
   bell: { ios: 'bell.fill', android: 'notifications' },
   clock: { ios: 'clock.fill', android: 'schedule' },
   games: { ios: 'magnifyingglass', android: 'search' },
+  mistakes: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
   spar: { ios: 'figure.fencing', android: 'swords' },
 } satisfies Record<string, IconName>;
 
@@ -157,9 +158,9 @@ export function ProgressBar({ value, color = colors.accent }: { value: number; c
   );
 }
 
-export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'good' | 'muted' }) {
-  const bg = tone === 'accent' ? colors.accentSoft : tone === 'good' ? colors.goodSoft : colors.cardAlt;
-  const fg = tone === 'accent' ? colors.accent : tone === 'good' ? colors.good : colors.muted;
+export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'good' | 'bad' | 'muted' }) {
+  const bg = tone === 'accent' ? colors.accentSoft : tone === 'good' ? colors.goodSoft : tone === 'bad' ? colors.badSoft : colors.cardAlt;
+  const fg = tone === 'accent' ? colors.accent : tone === 'good' ? colors.good : tone === 'bad' ? colors.bad : colors.muted;
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
       <Text style={[styles.badgeText, { color: fg }]}>{label}</Text>

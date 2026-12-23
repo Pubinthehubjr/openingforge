@@ -4,6 +4,7 @@ import { Chess } from 'chess.js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, WebViewMessageEvent, WebViewProps } from 'react-native-webview';
+import type { Evaluate } from '../lib/mistakes';
 import { buildEngineHtml } from './engineHtml';
 
 export type EngineStatus = 'loading' | 'ready' | 'error';
@@ -40,6 +41,11 @@ interface EngineValue {
    * Resolves with no move if the game is over or the search was replaced by another.
    */
   bestMove: (fen: string, opts: { elo?: number; movetime: number; multipv?: number }) => Promise<{ best?: string; top: string[] }>;
+  /**
+   * A single verdict on a position. Null if another search replaced it; rejects if the engine gives no
+   * answer in time.
+   */
+  evaluate: Evaluate;
 }
 
 const EngineContext = createContext<EngineValue | null>(null);
@@ -52,6 +58,8 @@ interface WebViewHandle {
 const EngineWebView = WebView as unknown as React.ComponentType<WebViewProps & { ref?: React.Ref<WebViewHandle> }>;
 
 const CHUNK = 256 * 1024;
+/** The longest one evaluation may think. Usually it reaches its depth well before this. */
+const EVALUATE_MS = 5000;
 
 function toSan(fen: string, pv: string[], max = 10): string[] {
   const chess = new Chess(fen);
@@ -207,13 +215,46 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
     [inject, replace],
   );
 
+  const evaluate = useCallback<EngineValue['evaluate']>(
+    (fen, { depth, only }) =>
+      new Promise((resolve, reject) => {
+        replace();
+        const id = ++reqId.current;
+        const timer = setTimeout(() => {
+          settlePending.current = null;
+          reject(new Error('The engine did not answer'));
+        }, 3 * EVALUATE_MS);
+        settlePending.current = () => {
+          clearTimeout(timer);
+          resolve(null);
+        };
+        active.current = {
+          id,
+          fen,
+          lines: [],
+          onUpdate: (a) => {
+            if (!a.done) return;
+            clearTimeout(timer);
+            settlePending.current = null;
+            const top = a.lines[0];
+            const best = a.bestmove ?? top?.pvUci[0];
+            if (top && best) resolve({ cp: top.cp, mate: top.mate, best, line: top.pvSan });
+            else reject(new Error('The engine gave no verdict'));
+          },
+        };
+        const cmd = { type: 'analyze', id, fen, depth, multipv: 1, movetime: EVALUATE_MS, only };
+        inject(`window.__cmd(${JSON.stringify(cmd)})`);
+      }),
+    [inject, replace],
+  );
+
   const stop = useCallback(() => {
     replace();
     active.current = null;
     inject(`window.__cmd({type:'stop'})`);
   }, [inject, replace]);
 
-  const value = useMemo(() => ({ status, error, analyze, stop, bestMove }), [status, error, analyze, stop, bestMove]);
+  const value = useMemo(() => ({ status, error, analyze, stop, bestMove, evaluate }), [status, error, analyze, stop, bestMove, evaluate]);
 
   return (
     <EngineContext.Provider value={value}>

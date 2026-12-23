@@ -13,7 +13,8 @@ import { STOCKFISH_WORKER_JS } from './stockfishWorkerSource';
  *   {type:'done', id, bestmove}
  *   {type:'error', message}
  * Messages from the app (window.__cmd(obj)):
- *   {type:'analyze', id, fen, depth, multipv, movetime?, elo?}   elo: play at that strength (UCI_Elo)
+ *   {type:'analyze', id, fen, depth, multipv, movetime?, elo?, only?}   elo: play at that strength
+ *                                                              (UCI_Elo); only: consider just this move
  *   {type:'stop'}
  */
 export function buildEngineHtml(): string {
@@ -77,7 +78,8 @@ export function buildEngineHtml(): string {
     worker.postMessage('setoption name UCI_LimitStrength value ' + (req.elo ? 'true' : 'false'));
     if (req.elo) worker.postMessage('setoption name UCI_Elo value ' + req.elo);
     worker.postMessage('position fen ' + req.fen);
-    worker.postMessage('go depth ' + (req.depth || 20) + (req.movetime ? ' movetime ' + req.movetime : ''));
+    worker.postMessage('go depth ' + (req.depth || 20) + (req.movetime ? ' movetime ' + req.movetime : '') +
+      (req.only ? ' searchmoves ' + req.only : ''));
   }
 
   function flush(){

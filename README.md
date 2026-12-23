@@ -27,6 +27,8 @@ they stick.
   1 day, 3 days and then further apart.
 - **Your real games**: enter a Lichess username to see where your recent games left your lines, and
   drill the moves you missed. No login needed.
+- **Mistake check**: Stockfish looks through your own moves on the phone and points out the ones that
+  give away too much, with a better move for each.
 - **PGN import and export**, with variations.
 - **Backup and restore** to a file you keep in Files, iCloud Drive, Google Drive or email.
 
