@@ -26,6 +26,8 @@ export const colors = {
   lastMove: 'rgba(232, 163, 61, 0.38)',
   target: 'rgba(14, 16, 18, 0.35)',
   arrow: '#E8A33D',
+  /** Arrows for saved moves: darker than `good`, to show up on both square colours. */
+  savedArrow: '#23784A',
   wrong: 'rgba(229, 83, 75, 0.6)',
   right: 'rgba(76, 175, 122, 0.6)',
 };

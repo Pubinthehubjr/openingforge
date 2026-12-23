@@ -14,7 +14,7 @@ export interface Arrow {
   from: string;
   to: string;
   color?: string;
-  /** Thin and see-through, for when there can be many. */
+  /** Thin, for when there can be many. */
   subtle?: boolean;
 }
 
@@ -281,7 +281,7 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
                 strokeWidth={cell * (a.subtle ? 0.07 : 0.16)}
                 strokeLinecap="round"
                 markerEnd={`url(#head${i})`}
-                opacity={a.subtle ? 0.55 : 0.8}
+                opacity={0.8}
               />
             );
           })}
