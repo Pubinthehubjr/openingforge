@@ -64,6 +64,18 @@ export default function Repertoires() {
             </Card>
           ) : undefined
         }
+        ListFooterComponent={
+          groups.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setCreating(true)}
+              style={({ pressed }) => [styles.addNew, pressed && { opacity: 0.6 }]}
+            >
+              <Icon name={icons.add} size={16} color={colors.accent} />
+              <Text style={styles.addNewText}>Add new</Text>
+            </Pressable>
+          ) : undefined
+        }
         renderItem={({ item }) => (
           <SwipeToRemove label={`Remove ${item.group.name}`} onRemove={() => confirmDelete(item)}>
             <GroupCard item={item} side={get(SIDE_IDS[item.group.side])} />
@@ -176,6 +188,19 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
   sideGaps: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, marginBottom: space.md },
+  addNew: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    marginTop: space.md,
+    paddingVertical: space.xl,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+  },
+  addNewText: { color: colors.accent, fontSize: 16, fontWeight: '700' },
   empty: { alignItems: 'center', gap: space.md, padding: space.xl },
   card: { flexDirection: 'row', gap: space.lg, padding: space.md },
   preview: { width: PREVIEW, height: PREVIEW, borderRadius: radius.sm, overflow: 'hidden' },

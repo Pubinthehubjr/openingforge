@@ -59,7 +59,7 @@ export default function Home() {
               </ProgressRing>
             </View>
             <Button
-              title={summary.dueRepertoires.length > 1 ? `Start with ${first.rep.name}` : 'Start training'}
+              title="Start"
               icon={icons.play}
               onPress={() => router.push(`/drill/${encodeURIComponent(first.rep.id)}`)}
             />
