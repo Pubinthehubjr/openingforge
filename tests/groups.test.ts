@@ -86,6 +86,15 @@ test('lines are grouped by opening, sharing their common moves', () => {
   assert.equal(lineOpening(fensOf('h4')) !== undefined, true);
 });
 
+test('an opening played as both colours has the colour in its title', () => {
+  const white = lines(emptySide('w'), 'e4 e5 Nf3 Nf6', 'e4 c5');
+  const black = lines(emptySide('b'), 'e4 e5 Nf3 Nf6', 'e4 c6');
+  assert.deepEqual(openingGroups([white, black]).map((g) => g.title), [
+    "Petrov's Defense (White)", 'Sicilian Defense', "Petrov's Defense (Black)", 'Caro-Kann Defense',
+  ]);
+  assert.equal(openingGroups([white])[0].title, "Petrov's Defense");
+});
+
 test('a group opens where its lines part ways', () => {
   const rep = lines(emptySide('b'), 'e4 c6 d4 d5 e5', 'e4 c6 d4 d5 Nc3 dxe4', 'd4 d5 c4 c6');
   const caro = groupsOf(rep).find((g) => g.name === 'Caro-Kann Defense')!;

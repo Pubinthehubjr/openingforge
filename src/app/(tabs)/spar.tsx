@@ -70,7 +70,7 @@ export default function Spar() {
     const rep = get(SIDE_IDS[side])!;
     setGame({
       side,
-      opening: picked?.group.name ?? null,
+      opening: picked?.title ?? null,
       trunk: picked ? trunkTo(rep, groupStart(rep, picked.group)) : [],
       rating,
       moves: [],
@@ -124,7 +124,7 @@ export default function Spar() {
               {groups.map((g) => (
                 <Choice
                   key={g.key}
-                  label={g.group.name}
+                  label={g.title}
                   side={g.group.side}
                   on={choice === g.key}
                   onPress={() => setChoice(g.key)}

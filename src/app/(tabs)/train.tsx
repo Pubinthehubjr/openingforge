@@ -44,14 +44,14 @@ export default function DrillTab() {
 }
 
 function OpeningRow({ row, now }: { row: TrainRow; now: number }) {
-  const { view, key } = row.opening;
+  const { view, key, title } = row.opening;
   const total = countUserMoves(view);
   return (
     <Card onPress={() => router.push(`/drill/${encodeURIComponent(key)}`)} style={styles.row}>
       <SideDot side={view.side} />
       <View style={{ flex: 1, gap: 6 }}>
-        <Text style={type.headline} numberOfLines={1}>
-          {view.name}
+        <Text style={type.headline} numberOfLines={2}>
+          {title}
         </Text>
         <ProgressBar value={total === 0 ? 0 : learnedCount(view) / total} />
         <Text style={[styles.small, row.due > 0 && { color: colors.accent, fontWeight: '600' }]}>

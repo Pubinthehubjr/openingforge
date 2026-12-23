@@ -180,8 +180,25 @@ export function parseKey(key: string): { side: Side; name?: string } | null {
   return i === -1 ? { side } : { side, name: key.slice(i + 1) };
 }
 
+/** Openings the user has lines for as both White and Black. */
+export function playedAsBoth(reps: Repertoire[]): Set<string> {
+  const names = (side: Side) => {
+    const rep = reps.find((r) => r.id === SIDE_IDS[side]);
+    return new Set(rep ? leavesOf(rep).map((leaf) => lineGroupName(rep, leaf)) : []);
+  };
+  const black = names('b');
+  return new Set([...names('w')].filter((n) => black.has(n)));
+}
+
+/** An opening's title: its name, with the colour if the user plays it as both, as in "Petrov's Defense (White)". */
+export function openingTitle(name: string, side: Side, both: Set<string>): string {
+  return both.has(name) ? `${name} (${SIDE_NAMES[side]})` : name;
+}
+
 export interface OpeningGroup {
   key: string;
+  /** The name to show (see openingTitle). */
+  title: string;
   group: Group;
   /** The group as a repertoire of its own (see groupView), with `id` set to `key`. */
   view: Repertoire;
@@ -189,12 +206,13 @@ export interface OpeningGroup {
 
 /** Every opening group, White's first. */
 export function openingGroups(reps: Repertoire[]): OpeningGroup[] {
+  const both = playedAsBoth(reps);
   return (['w', 'b'] as const).flatMap((side) => {
     const rep = reps.find((r) => r.id === SIDE_IDS[side]);
     if (!rep) return [];
     return groupsOf(rep).map((group) => {
       const key = groupKey(side, group.name);
-      return { key, group, view: { ...groupView(rep, group), id: key } };
+      return { key, title: openingTitle(group.name, side, both), group, view: { ...groupView(rep, group), id: key } };
     });
   });
 }

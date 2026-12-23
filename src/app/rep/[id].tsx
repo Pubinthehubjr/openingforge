@@ -22,7 +22,7 @@ import { EvalBar } from '../../components/EvalBar';
 import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
 import { Analysis } from '../../engine/EngineProvider';
-import { SIDE_IDS, SIDE_NAMES, findGroup, groupStart, groupViewWith, parseKey } from '../../lib/groups';
+import { SIDE_IDS, SIDE_NAMES, findGroup, groupStart, groupViewWith, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { cardOfLine, lineOpening } from '../../lib/openings';
 import {
   EMPTY_LINE,
@@ -60,7 +60,8 @@ export default function RepertoireEditor() {
   // `at` (a move's node id) and `play` (a move, as UCI) open the editor there, as the Gaps list does.
   // `all` is set when looking through every line of one side, rather than adding a new one.
   const { id, at, play: playAt, all } = useLocalSearchParams<{ id: string; at?: string; play?: string; all?: string }>();
-  const { get, update, loaded } = useRepertoires();
+  const { get, update, loaded, repertoires } = useRepertoires();
+  const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
   // "w" or "b" is a new line from the start; "w:Italian Game" opens that opening's lines.
   const key = parseKey(id ?? '');
   const rep = key ? get(SIDE_IDS[key.side]) : undefined;
@@ -186,6 +187,7 @@ export default function RepertoireEditor() {
     );
   }
 
+  const name = card ?? group?.name;
   const orientation = flipped ? (rep.side === 'w' ? 'b' : 'w') : rep.side;
   const parentId = node?.parentId ?? null;
   const goTo = (id: string) => guardUnsaved(unsaved, (r) => lineToNode(r, id));
@@ -221,7 +223,7 @@ export default function RepertoireEditor() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen
         options={{
-          title: card ?? group?.name ?? (all ? `All ${SIDE_NAMES[rep.side]} lines` : `New ${SIDE_NAMES[rep.side]} line`),
+          title: name ? openingTitle(name, rep.side, both) : all ? `All ${SIDE_NAMES[rep.side]} lines` : `New ${SIDE_NAMES[rep.side]} line`,
           headerRight: () => (
             <Pressable
               accessibilityRole="button"

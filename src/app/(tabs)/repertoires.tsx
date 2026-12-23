@@ -22,9 +22,9 @@ export default function Repertoires() {
   const [creating, setCreating] = useState(false);
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
 
-  const confirmDelete = ({ group }: OpeningGroup) => {
+  const confirmDelete = ({ group, title }: OpeningGroup) => {
     Alert.alert(
-      `Remove ${group.name}?`,
+      `Remove ${title}?`,
       'Its lines will be removed. Lines seen in other openings will still appear there.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -78,7 +78,7 @@ export default function Repertoires() {
           ) : undefined
         }
         renderItem={({ item }) => (
-          <SwipeToRemove label={`Remove ${item.group.name}`} onRemove={() => confirmDelete(item)}>
+          <SwipeToRemove label={`Remove ${item.title}`} onRemove={() => confirmDelete(item)}>
             <GroupCard item={item} side={get(SIDE_IDS[item.group.side])} />
           </SwipeToRemove>
         )}
@@ -162,8 +162,8 @@ function GroupCard({ item, side }: { item: OpeningGroup; side?: Repertoire }) {
         <Board fen={openingFen(rep, item.group) ?? mainLineFen(rep)} size={PREVIEW} orientation={rep.side} coordinates={false} />
       </View>
       <View style={styles.body}>
-        <Text style={type.headline} numberOfLines={1}>
-          {rep.name}
+        <Text style={type.headline} numberOfLines={2}>
+          {item.title}
         </Text>
         <Text style={type.callout}>
           {rep.side === 'w' ? 'White' : 'Black'} · {lines} {lines === 1 ? 'line' : 'lines'} · {total} {total === 1 ? 'move' : 'moves'}
@@ -177,7 +177,7 @@ function GroupCard({ item, side }: { item: OpeningGroup; side?: Repertoire }) {
         <View style={styles.actions}>
           <CardButton
             title={gaps ? (gaps.length === 0 ? 'No gaps' : `Gaps (${gaps.length})`) : 'Gaps'}
-            label={`Gaps in ${rep.name}`}
+            label={`Gaps in ${item.title}`}
             disabled={gaps?.length === 0}
             onPress={() => router.push(`/gaps/${href}`)}
           />

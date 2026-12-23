@@ -7,7 +7,7 @@ import { Gap } from '../../book/gaps';
 import { formatOneIn } from '../../book/bookView';
 import { useGaps } from '../../book/useGaps';
 import { Icon, icons } from '../../components/ui';
-import { SIDE_IDS, SIDE_NAMES, findGroup, parseKey } from '../../lib/groups';
+import { SIDE_IDS, SIDE_NAMES, findGroup, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { moveLabel } from '../../lib/repertoire';
 import { useRepertoires } from '../../lib/store';
 import { colors, radius, space, type } from '../../theme';
@@ -15,13 +15,14 @@ import { colors, radius, space, type } from '../../theme';
 /** The opponent moves an opening's lines do not answer yet, most likely first. */
 export default function Gaps() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { get } = useRepertoires();
+  const { get, repertoires } = useRepertoires();
   const key = parseKey(id ?? '');
   const rep = key ? get(SIDE_IDS[key.side]) : undefined;
   const group = useMemo(() => (rep && key?.name ? findGroup(rep, key.name) : undefined), [rep, key?.name]);
   const gaps = useGaps(rep, group);
   const book = useBookState();
-  const title = key?.name ?? (key ? `${SIDE_NAMES[key.side]} lines` : 'Gaps');
+  const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
+  const title = key?.name ? openingTitle(key.name, key.side, both) : key ? `${SIDE_NAMES[key.side]} lines` : 'Gaps';
 
   const open = (g: Gap) => {
     const play = g.uci ? `&play=${g.uci}` : '';
