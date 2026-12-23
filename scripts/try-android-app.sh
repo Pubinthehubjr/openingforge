@@ -6,7 +6,7 @@ APK=$1
 APP=com.openingforge.app
 mkdir -p shots
 
-screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null || true; }
+screen() { timeout 30 adb exec-out uiautomator dump /dev/tty 2>/dev/null || true; }
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 fail() {
   echo "::error::$1"
@@ -43,11 +43,13 @@ for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
   echo "Tapped: $1"
 }
 
-adb wait-for-device
+timeout 180 adb wait-for-device || { echo '::error::The emulator never started'; cat emulator.log; exit 1; }
+booted=
 for _ in $(seq 120); do
-  [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+  [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && booted=1 && break
   sleep 2
 done
+[ -n "$booted" ] || fail 'The emulator never finished starting'
 adb install "$APK"
 adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null
 
