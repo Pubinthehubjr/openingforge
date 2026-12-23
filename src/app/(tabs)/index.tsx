@@ -8,6 +8,7 @@ import { Button, Card, Icon, ProgressRing, ScreenTitle, SectionLabel, SideDot, i
 import { formatOneIn } from '../../book/bookView';
 import { gapTitle } from '../../book/gaps';
 import { useGaps } from '../../book/useGaps';
+import { addExample } from '../../lib/example';
 import { practisedSince } from '../../lib/gameScan';
 import { useGames, useScan } from '../../lib/gamesService';
 import { SIDE_IDS, openingGroups, playedAsBoth } from '../../lib/groups';
@@ -23,7 +24,7 @@ function today(): string {
 export default withBook('Home', Home);
 
 function Home() {
-  const { repertoires, loaded, get } = useRepertoires();
+  const { repertoires, loaded, get, update } = useRepertoires();
   const [creating, setCreating] = useState(false);
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
   const summary = useMemo(() => trainingSummary(repertoires), [repertoires]);
@@ -45,6 +46,7 @@ function Home() {
               before you would forget it.
             </Text>
             <Button title="Add your first line" icon={icons.add} onPress={() => setCreating(true)} style={{ marginTop: space.sm }} />
+            <Button title="Try an example opening" kind="secondary" onPress={() => update(SIDE_IDS.w, (r) => addExample(r))} />
           </Card>
         ) : summary.due > 0 ? (
           <Card style={styles.hero}>
