@@ -84,7 +84,7 @@ export function recordDrillAnswer(rep: Repertoire, nodeId: string, correct: bool
 export function nextDueLabel(rep: Repertoire, now = Date.now()): string {
   const cards = Object.values(rep.cards);
   if (cards.length === 0) return 'No moves yet';
-  const due = cards.filter((c) => c.due <= now).length;
+  const due = dueCount(rep, now);
   if (due > 0) return `${due} due now`;
   const next = Math.min(...cards.map((c) => c.due));
   const mins = Math.round((next - now) / MINUTE);

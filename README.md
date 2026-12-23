@@ -15,7 +15,7 @@ they stick.
 
 ## Features
 
-- **Home**: how many moves are due today, roughly how long they will take, your next gap, and what your
+- **Home**: how many lines are due today, roughly how long they will take, your next gap, and what your
   recent games missed. One tap starts the review.
 - **Drill**: every opening you know, the longest untrained first.
 - **Repertoires** for White or Black, each with a board preview of its main line and its progress.
@@ -26,7 +26,7 @@ they stick.
 - **How drills work**: every line of the opening, one after another in a random order. The app plays your
   opponent's moves and you answer with yours, with a hint if you need one. At the end, go again with all
   the lines or only the ones that went wrong. Each of your moves is also a flashcard on an SM-2 style
-  schedule, which decides what Home says is due.
+  schedule, which decides the lines that are due: Home drills just those.
 - **Your real games**: enter a Lichess username to see where your recent games left your lines, and
   drill the moves you missed. No login needed.
 - **Mistake check**: Stockfish looks through your own moves on the phone and points out the ones that

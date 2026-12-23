@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import { scoreFor, scoreTone } from '../src/book/bookView';
 import { createBackup, backupToText, parseBackup } from '../src/lib/backup';
-import { deleteGroup, emptySide, mergeBySide, openingGroups } from '../src/lib/groups';
+import { deleteGroup, emptySide, mergeBySide } from '../src/lib/groups';
 import { ROOT_ID, Repertoire, addMove } from '../src/lib/repertoire';
 import { recordDrillAnswer } from '../src/lib/srs';
-import { recordTrained, trainRows, trainedLabel } from '../src/lib/stats';
+import { recordTrained, trainRows, trainedLabel, trainingSummary } from '../src/lib/stats';
 
 const DAY = 86_400_000;
 const NOW = new Date(2026, 11, 23, 12).getTime();
@@ -27,7 +27,7 @@ function build(...lines: string[]): { rep: Repertoire; ids: string[][] } {
   });
   return { rep, ids };
 }
-const rows = (rep: Repertoire) => trainRows(openingGroups([rep]), NOW).map((r) => [r.opening.group.name, r.lastTrained]);
+const rows = (rep: Repertoire) => trainRows([rep], NOW).map((r) => [r.opening.group.name, r.lastTrained]);
 
 test('openings are listed longest untrained first, never trained at the top', () => {
   const { rep, ids } = build('e4 c6 d4', 'e4 e6 d4', 'e4 c5 Nf3');
@@ -40,6 +40,16 @@ test('a shared first move does not make other openings look trained', () => {
   assert.deepEqual(rows(recordDrillAnswer(rep, ids[0][0], true, NOW)).map((r) => r[1]), [null, null]);
   // A move only one opening has does count, which covers training from before dates were kept.
   assert.deepEqual(rows(recordDrillAnswer(rep, ids[0][2], true, NOW)), [['French Defense', null], ['Caro-Kann Defense', NOW]]);
+});
+
+test('lines due in each opening add up to the total', () => {
+  const { rep, ids } = build('e4 c6 d4', 'e4 c6 Nc3', 'e4 e6 d4');
+  const due = (r: Repertoire) => trainRows([r], NOW).map((x) => [x.opening.group.name, x.due]).sort();
+  assert.deepEqual(due(rep), [['Caro-Kann Defense', 2], ['French Defense', 1]]);
+  assert.equal(trainingSummary([rep], NOW).due, 3);
+  const one = [ids[0][0], ids[0][2], ids[2][2]].reduce((r, id) => recordDrillAnswer(r, id, true, NOW), rep);
+  assert.deepEqual(due(one), [['Caro-Kann Defense', 1], ['French Defense', 0]]);
+  assert.equal(trainingSummary([one], NOW).due, 1);
 });
 
 test('the date survives the line getting longer, and goes with a deleted opening', () => {

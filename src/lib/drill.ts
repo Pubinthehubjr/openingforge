@@ -1,9 +1,10 @@
 import { leavesOf } from './groups';
-import { Repertoire, isUserMove, pathTo } from './repertoire';
+import { Repertoire, Side, isUserMove, pathTo } from './repertoire';
 import { extendLine, isDue } from './srs';
 
 /** One line of a drill: every move from the start to its end, as node ids. */
 export interface DrillLine {
+  side: Side;
   path: string[];
   /** Moves before this one are played for the user, to reach the position being drilled. */
   from: number;
@@ -21,12 +22,16 @@ export function shuffled<T>(list: readonly T[], rand: () => number = Math.random
 /** Every line in a repertoire (or an opening's view of one) that has a move for the user to play. */
 export function allLines(rep: Repertoire): DrillLine[] {
   return leavesOf(rep)
-    .map((leaf) => ({ path: pathTo(rep, leaf).map((n) => n.id), from: 0 }))
+    .map((leaf) => ({ side: rep.side, path: pathTo(rep, leaf).map((n) => n.id), from: 0 }))
     .filter((l) => l.path.some((id) => isUserMove(rep, id)));
 }
 
-/** Enough of `lines` to meet every move that is due, each adding at least one that the others lack. */
-export function dueLines(rep: Repertoire, lines: DrillLine[], now = Date.now()): DrillLine[] {
+/**
+ * The lines due in one side's repertoire: enough of them, in tree order, to meet every move that is due.
+ * A due move that several lines share makes only the first of them due. Every "due" number in the app
+ * counts these, so they match what a drill then plays.
+ */
+export function dueLines(rep: Repertoire, now = Date.now(), lines = allLines(rep)): DrillLine[] {
   const met = new Set<string>();
   return lines.filter((l) => {
     const due = l.path.filter((id) => isUserMove(rep, id) && isDue(rep.cards[id], now) && !met.has(id));
@@ -35,13 +40,18 @@ export function dueLines(rep: Repertoire, lines: DrillLine[], now = Date.now()):
   });
 }
 
+/** The ends of the lines due, for counting those of one opening (see Group.leaves). */
+export function dueLeaves(rep: Repertoire, now = Date.now()): Set<string> {
+  return new Set(dueLines(rep, now).map((l) => l.path[l.path.length - 1]));
+}
+
 /** A line through each of these positions, starting there. Positions with no saved move are left out. */
 export function linesThrough(rep: Repertoire, ids: string[]): DrillLine[] {
   return ids
     .filter((id) => rep.nodes[id]?.children.length)
     .map((id) => {
       const before = pathTo(rep, id).map((n) => n.id);
-      return { path: [...before, ...extendLine(rep, id)], from: before.length };
+      return { side: rep.side, path: [...before, ...extendLine(rep, id)], from: before.length };
     });
 }
 
@@ -51,7 +61,7 @@ export function linesThrough(rep: Repertoire, ids: string[]): DrillLine[] {
  * no line with that move is left.
  */
 export function swapIn(lines: DrillLine[], index: number, pos: number, moveId: string): DrillLine[] | null {
-  const j = lines.findIndex((l, i) => i > index && l.path[pos] === moveId);
+  const j = lines.findIndex((l, i) => i > index && l.side === lines[index].side && l.path[pos] === moveId);
   if (j === -1) return null;
   const out = [...lines];
   [out[index], out[j]] = [out[j], out[index]];

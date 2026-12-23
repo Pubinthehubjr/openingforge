@@ -151,14 +151,9 @@ test('groups across both sides, with keys the screens use', () => {
   assert.deepEqual(parseKey('w:Italian Game'), { side: 'w', name: 'Italian Game' });
   assert.deepEqual(parseKey(groupKey('b')), { side: 'b' });
   assert.equal(parseKey('r123'), null);
-  // The home screen lists due moves by opening, with totals from the whole sides.
-  const s = trainingSummary([w, b], 1, all.map((g) => g.view));
+  const s = trainingSummary([w, b], 1);
   assert.equal(s.total, 6); // White: e4 Nf3 Bc4 d4 Bf4; Black: c6
-  assert.deepEqual(s.dueRepertoires.map((d) => [d.rep.name, d.due]), [
-    ['Italian Game', 3],
-    ['London System', 2],
-    ['Caro-Kann Defense', 1],
-  ]);
+  assert.equal(s.due, 3); // one line in each opening
 });
 
 test('the Queen\'s Gambit is one card, but Black\'s Slav is its own', () => {

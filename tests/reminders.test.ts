@@ -3,14 +3,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptySide } from '../src/lib/groups';
 import { DEFAULT_REMINDER, planReminders, reminderText } from '../src/lib/reminders';
-import { CardState, Repertoire } from '../src/lib/repertoire';
+import { CardState, ROOT_ID, Repertoire, addMove } from '../src/lib/repertoire';
 
 const DAY = 86_400_000;
 const card = (due: number): CardState => ({ due, interval: 1, ease: 2.5, reps: 1, lapses: 0 });
 
+/** One White line (a first move) for each due date. */
 function withDues(...dues: number[]): Repertoire {
-  const rep = emptySide('w');
-  return { ...rep, cards: Object.fromEntries(dues.map((d, i) => [`n${i}`, card(d)])) };
+  let rep = emptySide('w');
+  dues.forEach((due, i) => {
+    const res = addMove(rep, ROOT_ID, { from: `${'abcdefgh'[i]}2`, to: `${'abcdefgh'[i]}4` })!;
+    rep = { ...res.rep, cards: { ...res.rep.cards, [res.nodeId]: card(due) } };
+  });
+  return rep;
 }
 
 const on = { ...DEFAULT_REMINDER, enabled: true }; // 6 pm
@@ -20,7 +25,7 @@ test('off means no reminders', () => {
   assert.deepEqual(planReminders([withDues(now.getTime())], DEFAULT_REMINDER, now), []);
 });
 
-test("each day's reminder counts the moves due by then, and days with none are skipped", () => {
+test("each day's reminder counts the lines due by then, and days with none are skipped", () => {
   const now = new Date(2026, 11, 22, 9, 0); // 9 am
   const today6pm = new Date(2026, 11, 22, 18, 0).getTime();
   const rep = withDues(now.getTime() - 1000, today6pm - 1, today6pm + 2 * DAY + 5, today6pm + 2 * DAY + 10);
@@ -33,7 +38,7 @@ test("each day's reminder counts the moves due by then, and days with none are s
     [25, 18, 4],
   ]);
   assert.equal(plan.length, 7);
-  assert.equal(plan[0].body, '2 moves to review · about 1 min');
+  assert.equal(plan[0].body, '2 lines to review · about 1 min');
 });
 
 test("today's time already passed: start tomorrow; nothing due ever: no reminders", () => {
@@ -45,6 +50,6 @@ test("today's time already passed: start tomorrow; nothing due ever: no reminder
 });
 
 test('reminder wording', () => {
-  assert.equal(reminderText(1).body, '1 move to review · about 1 min');
-  assert.equal(reminderText(30).body, '30 moves to review · about 4 min');
+  assert.equal(reminderText(1, 1).body, '1 line to review · about 1 min');
+  assert.equal(reminderText(30, 4).body, '30 lines to review · about 4 min');
 });

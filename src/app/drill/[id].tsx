@@ -1,7 +1,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { EnginePanel } from '../../components/EnginePanel';
@@ -25,21 +25,14 @@ type Feedback =
 
 export default function Drill() {
   // `focus` (position ids, comma-separated) drills only those positions, as the Your games screen does.
-  // `due` drills only the lines with moves due, as Home does.
-  const { id, focus, due } = useLocalSearchParams<{ id: string; focus?: string; due?: string }>();
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const { get, update, repertoires, loaded } = useRepertoires();
-  // "w" drills every White line, "w:Italian Game" only that opening's lines.
+  // "w" drills every White line, "w:Italian Game" only that opening's lines, and "due" the lines due, of
+  // either colour, as Home does.
+  const dueOnly = id === 'due';
   const key = parseKey(id ?? '');
-  const sideId = key ? SIDE_IDS[key.side] : '';
-  const whole = key ? get(sideId) : undefined;
-  const rep = useMemo(() => {
-    if (!whole || !key) return undefined;
-    if (!key.name) return whole;
-    const g = findGroup(whole, key.name);
-    return g ? groupView(whole, g) : undefined;
-  }, [whole, key?.name]);
   const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
-  const title = !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
+  const title = dueOnly ? 'lines due' : !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
@@ -82,23 +75,26 @@ export default function Drill() {
     [resetLine],
   );
 
-  /** What "all lines" means here: the opening's lines, or those through the positions asked for. */
-  const everyLine = useCallback((): DrillLine[] => {
-    if (!rep) return [];
-    return focus ? linesThrough(rep, focus.split(',')) : allLines(rep);
-  }, [rep, focus]);
-
+  // What "all lines" means at the end: the lines this drill began with.
+  const everyLine = useRef<DrillLine[]>([]);
+  const about = focus ? 'From your games' : '';
   const started = useRef(false);
   useEffect(() => {
-    if (!loaded || !rep || started.current) return;
+    if (!loaded || started.current) return;
     started.current = true;
-    const all = everyLine();
-    const dueNow = due ? dueLines(rep, shuffled(all)) : [];
-    if (dueNow.length > 0) startRound(dueNow, 'Lines with moves due');
-    else startRound(all, focus ? 'From your games' : '');
-  }, [loaded, rep, due, focus, everyLine, startRound]);
+    if (dueOnly) everyLine.current = (['w', 'b'] as const).flatMap((s) => dueLines(get(SIDE_IDS[s])!));
+    else if (key) {
+      const whole = get(SIDE_IDS[key.side])!;
+      const group = key.name ? findGroup(whole, key.name) : undefined;
+      const view = group ? groupView(whole, group) : key.name ? undefined : whole;
+      if (view) everyLine.current = focus ? linesThrough(view, focus.split(',')) : allLines(view);
+    }
+    startRound(everyLine.current, about);
+  }, [loaded, dueOnly, key, focus, about, get, startRound]);
 
   const line = lines?.[index];
+  const sideId = SIDE_IDS[line?.side ?? 'w'];
+  const rep = get(sideId);
   const path = line?.path ?? [];
   const autoUntil = line?.from ?? 0;
   const currentId = pos === 0 ? ROOT_ID : path[pos - 1];
@@ -116,14 +112,13 @@ export default function Drill() {
     return () => clearTimeout(t);
   }, [rep, nextId, userToMove, pos, autoUntil]);
 
-  /** Counts the current move as missed, once: every move you know in this position is due again soon. */
+  /** Counts the current move as missed, once: every move this drill has in the position is due again soon. */
   const miss = useCallback(() => {
-    if (!current || missedHere) return;
+    if (!current || !lines || missedHere) return;
     setMissedHere(true);
-    update(sideId, (r) =>
-      current.children.filter((c) => r.nodes[c] && isUserMove(r, c)).reduce((acc, c) => recordDrillAnswer(acc, c, false), r),
-    );
-  }, [current, missedHere, update, sideId]);
+    const here = current.children.filter((c) => lines.some((l) => l.path[pos] === c));
+    update(sideId, (r) => here.filter((c) => r.nodes[c]).reduce((acc, c) => recordDrillAnswer(acc, c, false), r));
+  }, [current, lines, pos, missedHere, update, sideId]);
 
   const giveHelp = (kind: 'hint' | 'answer') => {
     setHelp(kind);
@@ -194,25 +189,14 @@ export default function Drill() {
 
   const lastMove = useMemo(() => (current?.uci ? uciToMove(current.uci) : null), [current]);
 
-  if (!rep) {
-    return (
-      <View style={styles.screen}>
-        <Text style={styles.muted}>This repertoire no longer exists.</Text>
-      </View>
-    );
-  }
-
-  if (!lines) return <View style={styles.screen} />;
+  if (!lines || !rep) return <View style={styles.screen} />;
 
   if (lines.length === 0) {
     return (
       <SafeAreaView style={[styles.screen, styles.center]}>
         <Stack.Screen options={{ title: `Drill: ${title}` }} />
-        <Text style={styles.big}>Nothing to drill yet</Text>
-        <Text style={styles.muted}>Add some moves to this repertoire first.</Text>
-        <Pressable style={[styles.btn, styles.primary]} onPress={() => router.replace(`/rep/${encodeURIComponent(id ?? '')}`)}>
-          <Text style={styles.primaryText}>Edit lines</Text>
-        </Pressable>
+        <Text style={styles.big}>Nothing to drill</Text>
+        <Button title="Go back" kind="secondary" onPress={() => router.back()} />
       </SafeAreaView>
     );
   }
@@ -304,7 +288,7 @@ export default function Drill() {
             <Button
               title="Drill all lines"
               kind={wrongLines.length > 0 ? 'secondary' : 'primary'}
-              onPress={() => startRound(everyLine(), focus ? 'From your games' : '')}
+              onPress={() => startRound(everyLine.current, about)}
             />
           </Card>
         ) : finished ? (
@@ -340,7 +324,4 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 14 },
   row: { flexDirection: 'row', gap: 8 },
   help: { flex: 1, paddingHorizontal: 4 },
-  btn: { borderRadius: 8, paddingVertical: 12, alignItems: 'center' },
-  primary: { backgroundColor: colors.accent, paddingHorizontal: 20 },
-  primaryText: { color: '#000', fontWeight: '700' },
 });

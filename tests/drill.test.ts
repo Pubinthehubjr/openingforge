@@ -41,16 +41,25 @@ test('a drill has every line once, in a random order', () => {
 test('the review of due moves takes only the lines it needs', () => {
   let rep = build('w', 'e4 e5 Nf3', 'e4 c5 Nf3', 'e4 c6 d4');
   const all = allLines(rep);
-  assert.equal(dueLines(rep, all, 10).length, 3);
+  assert.equal(dueLines(rep, 10).length, 3);
   for (const id of all[0].path.concat(all[2].path)) if (rep.cards[id]) rep = recordDrillAnswer(rep, id, true, 10);
-  assert.deepEqual(dueLines(rep, all, 20).map((l) => sans(rep, l)), ['e4 c5 Nf3']);
+  assert.deepEqual(dueLines(rep, 20).map((l) => sans(rep, l)), ['e4 c5 Nf3']);
+});
+
+test('a due move that lines share makes one of them due, not all', () => {
+  let rep = build('w', 'e4 e5 Nf3', 'e4 c5 Nf3', 'e4 c6 d4');
+  const all = allLines(rep);
+  for (const l of all) for (const id of l.path) if (rep.cards[id]) rep = recordDrillAnswer(rep, id, true, 10);
+  assert.equal(dueLines(rep, 20).length, 0);
+  rep = recordDrillAnswer(rep, all[0].path[0], false, 20);
+  assert.deepEqual(dueLines(rep, 20 + 11 * 60_000).map((l) => sans(rep, l)), ['e4 e5 Nf3']);
 });
 
 test('drilling a position starts there', () => {
   const rep = build('w', 'e4 e5 Nf3 Nc6 Bc4', 'e4 c5');
   const [line] = allLines(rep);
   const through = linesThrough(rep, [line.path[1], 'gone', line.path[4]]);
-  assert.deepEqual(through, [{ path: line.path, from: 2 }]);
+  assert.deepEqual(through, [{ side: 'w', path: line.path, from: 2 }]);
 });
 
 test('playing another saved move swaps lines without losing one', () => {

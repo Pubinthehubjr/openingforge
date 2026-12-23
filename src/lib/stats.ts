@@ -1,9 +1,15 @@
-import type { OpeningGroup } from './groups';
+import { DrillLine, dueLeaves, dueLines } from './drill';
+import { OpeningGroup, openingGroups } from './groups';
 import { ROOT_ID, Repertoire, countUserMoves } from './repertoire';
-import { dueCount } from './srs';
 
-/** Rough time per reviewed move, for the "about N min" estimate. */
-export const SECONDS_PER_MOVE = 8;
+/** Rough time per move on a line, yours or the opponent's, for the "about N min" estimate. */
+export const SECONDS_PER_MOVE = 2;
+
+/** About how long drilling these lines takes, in minutes. */
+export function minutesFor(lines: DrillLine[]): number {
+  if (lines.length === 0) return 0;
+  return Math.max(1, Math.round((lines.reduce((n, l) => n + l.path.length, 0) * SECONDS_PER_MOVE) / 60));
+}
 
 /** A move counts as learned once it has graduated past the learning steps (interval of a day or more). */
 export function learnedCount(rep: Repertoire): number {
@@ -11,33 +17,24 @@ export function learnedCount(rep: Repertoire): number {
 }
 
 export interface TrainingSummary {
+  /** Lines due (see dueLines). */
   due: number;
   minutes: number;
   learned: number;
   total: number;
-  /** Repertoires (or groups) with moves due, most due first. */
-  dueRepertoires: { rep: Repertoire; due: number }[];
   /** Epoch ms of the next review when nothing is due, else null. */
   nextReview: number | null;
 }
 
-/**
- * Totals come from `reps`; `groups` (by default the same) are what "due" is listed by, such as the
- * opening groups of each side, which can share moves.
- */
-export function trainingSummary(reps: Repertoire[], now = Date.now(), groups: Repertoire[] = reps): TrainingSummary {
-  const dueRepertoires = groups
-    .map((rep) => ({ rep, due: dueCount(rep, now) }))
-    .filter((r) => r.due > 0)
-    .sort((a, b) => b.due - a.due || a.rep.name.localeCompare(b.rep.name));
-  const due = dueRepertoires.reduce((n, r) => n + r.due, 0);
+export function trainingSummary(reps: Repertoire[], now = Date.now()): TrainingSummary {
+  const lines = reps.flatMap((rep) => dueLines(rep, now));
+  const due = lines.length;
   const allDue = reps.flatMap((r) => Object.values(r.cards).map((c) => c.due));
   return {
     due,
-    minutes: due === 0 ? 0 : Math.max(1, Math.round((due * SECONDS_PER_MOVE) / 60)),
+    minutes: minutesFor(lines),
     learned: reps.reduce((n, r) => n + learnedCount(r), 0),
     total: reps.reduce((n, r) => n + countUserMoves(r), 0),
-    dueRepertoires,
     nextReview: due === 0 && allDue.length > 0 ? Math.min(...allDue) : null,
   };
 }
@@ -66,6 +63,7 @@ export function recordTrained(rep: Repertoire, leafId: string, now = Date.now())
 
 export interface TrainRow {
   opening: OpeningGroup;
+  /** How many of its lines are due. */
   due: number;
   /** When it was last trained, or null if it never was. */
   lastTrained: number | null;
@@ -75,7 +73,9 @@ export interface TrainRow {
  * Every opening, the longest untrained first and those never trained before that. Openings share their
  * first moves, so practising a move only counts for an opening if no other opening has that move.
  */
-export function trainRows(groups: OpeningGroup[], now = Date.now()): TrainRow[] {
+export function trainRows(reps: Repertoire[], now = Date.now()): TrainRow[] {
+  const groups = openingGroups(reps);
+  const dueOf = new Map(reps.map((r) => [r.side, dueLeaves(r, now)]));
   const uses = new Map<string, number>();
   for (const { group } of groups) for (const id of group.nodes) uses.set(`${group.side}${id}`, (uses.get(`${group.side}${id}`) ?? 0) + 1);
   return groups
@@ -86,7 +86,7 @@ export function trainRows(groups: OpeningGroup[], now = Date.now()): TrainRow[] 
         if (uses.get(`${group.side}${id}`) !== 1) continue;
         last = Math.max(last, view.trained?.[id] ?? 0, view.cards[id]?.lastReviewed ?? 0);
       }
-      return { opening, due: dueCount(view, now), lastTrained: last || null };
+      return { opening, due: group.leaves.filter((l) => dueOf.get(group.side)!.has(l)).length, lastTrained: last || null };
     })
     .sort((a, b) => (a.lastTrained ?? 0) - (b.lastTrained ?? 0) || b.due - a.due || a.opening.group.name.localeCompare(b.opening.group.name));
 }

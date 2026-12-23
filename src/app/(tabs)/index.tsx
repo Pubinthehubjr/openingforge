@@ -23,9 +23,8 @@ export default function Home() {
   const { repertoires, loaded, get } = useRepertoires();
   const [creating, setCreating] = useState(false);
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
-  const summary = useMemo(() => trainingSummary(repertoires, Date.now(), groups.map((g) => g.view)), [repertoires, groups]);
+  const summary = useMemo(() => trainingSummary(repertoires), [repertoires]);
   const progress = summary.total === 0 ? 0 : summary.learned / summary.total;
-  const first = summary.dueRepertoires[0];
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -44,14 +43,14 @@ export default function Home() {
             </Text>
             <Button title="Add your first line" icon={icons.add} onPress={() => setCreating(true)} style={{ marginTop: space.sm }} />
           </Card>
-        ) : summary.due > 0 && first ? (
+        ) : summary.due > 0 ? (
           <Card style={styles.hero}>
             <View style={styles.heroRow}>
               <View style={{ flex: 1 }}>
                 <Text style={type.caption}>Due today</Text>
                 <Text style={type.number}>{summary.due}</Text>
                 <Text style={type.callout}>
-                  {summary.due === 1 ? 'move' : 'moves'} to review · about {summary.minutes} min
+                  {summary.due === 1 ? 'line' : 'lines'} to review · about {summary.minutes} min
                 </Text>
               </View>
               <ProgressRing value={progress} size={84} stroke={8}>
@@ -62,7 +61,7 @@ export default function Home() {
             <Button
               title="Start"
               icon={icons.play}
-              onPress={() => router.push(`/drill/${encodeURIComponent(first.rep.id)}?due=1`)}
+              onPress={() => router.push('/drill/due')}
             />
           </Card>
         ) : (

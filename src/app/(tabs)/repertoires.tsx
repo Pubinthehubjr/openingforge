@@ -9,7 +9,8 @@ import { Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '..
 import { useGaps } from '../../book/useGaps';
 import { OpeningGroup, SIDE_IDS, SIDE_NAMES, deleteGroup, openingFen, openingGroups } from '../../lib/groups';
 import { Repertoire, START_FEN, Side, countUserMoves } from '../../lib/repertoire';
-import { dueCount, nextDueLabel } from '../../lib/srs';
+import { dueLeaves } from '../../lib/drill';
+import { nextDueLabel } from '../../lib/srs';
 import { learnedCount, mainLineFen } from '../../lib/stats';
 import { useMistakes } from '../../lib/mistakesService';
 import { useRepertoires } from '../../lib/store';
@@ -154,7 +155,8 @@ function GroupCard({ item, side }: { item: OpeningGroup; side?: Repertoire }) {
   const href = encodeURIComponent(item.key);
   const lines = item.group.leaves.length;
   const total = countUserMoves(rep);
-  const due = dueCount(rep);
+  const dueHere = useMemo(() => (side ? dueLeaves(side) : new Set<string>()), [side]);
+  const due = item.group.leaves.filter((l) => dueHere.has(l)).length;
   const learned = learnedCount(rep);
   return (
     <Card onPress={() => router.push(`/rep/${href}`)} style={styles.card}>
@@ -169,7 +171,7 @@ function GroupCard({ item, side }: { item: OpeningGroup; side?: Repertoire }) {
           {rep.side === 'w' ? 'White' : 'Black'} · {lines} {lines === 1 ? 'line' : 'lines'} · {total} {total === 1 ? 'move' : 'moves'}
         </Text>
         <Text style={[styles.next, due > 0 && { color: colors.accent, fontWeight: '600' }]}>
-          {due > 0 ? `${due} ${due === 1 ? 'move' : 'moves'} due` : nextDueLabel(rep)}
+          {due > 0 ? `${due} of ${lines} ${lines === 1 ? 'line' : 'lines'} due` : nextDueLabel(rep)}
         </Text>
         <View style={{ marginTop: space.xs }}>
           <ProgressBar value={total === 0 ? 0 : learned / total} color={colors.good} />

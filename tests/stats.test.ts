@@ -18,13 +18,12 @@ function play(rep: Repertoire, ...ucis: string[]) {
   return rep;
 }
 
-test('training summary counts due moves across repertoires, most due first', () => {
+test('training summary counts due lines across repertoires', () => {
   const italian = play(createRepertoire('Italian', 'w', 0), 'e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'); // 3 moves for White
   const caro = play(createRepertoire('Caro-Kann', 'b', 0), 'e2e4', 'c7c6'); // 1 move for Black
   const s = trainingSummary([caro, italian], 1000);
-  assert.equal(s.due, 4);
+  assert.equal(s.due, 2);
   assert.equal(s.minutes, 1);
-  assert.deepEqual(s.dueRepertoires.map((r) => [r.rep.name, r.due]), [['Italian', 3], ['Caro-Kann', 1]]);
   assert.equal(s.total, 4);
   assert.equal(s.nextReview, null);
 });
@@ -38,7 +37,7 @@ test('when nothing is due, the summary gives the next review time', () => {
   assert.equal(s.minutes, 0);
   assert.ok(s.nextReview !== null && s.nextReview > 1000);
   assert.equal(learnedCount(rep), 1);
-  assert.deepEqual(trainingSummary([], 0), { due: 0, minutes: 0, learned: 0, total: 0, dueRepertoires: [], nextReview: null });
+  assert.deepEqual(trainingSummary([], 0), { due: 0, minutes: 0, learned: 0, total: 0, nextReview: null });
 });
 
 test('main line position follows first choices, up to a limit', () => {

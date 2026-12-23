@@ -4,7 +4,6 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
-import { openingGroups } from '../../lib/groups';
 import { countUserMoves } from '../../lib/repertoire';
 import { TrainRow, learnedCount, trainRows, trainedLabel } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
@@ -17,7 +16,7 @@ export default function DrillTab() {
   // Refreshed whenever the tab is opened, so "3 days ago" and the due counts are right.
   const [now, setNow] = useState(() => Date.now());
   useFocusEffect(useCallback(() => setNow(Date.now()), []));
-  const rows = useMemo(() => trainRows(openingGroups(repertoires), now), [repertoires, now]);
+  const rows = useMemo(() => trainRows(repertoires, now), [repertoires, now]);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -46,6 +45,7 @@ export default function DrillTab() {
 function OpeningRow({ row, now }: { row: TrainRow; now: number }) {
   const { view, key, title } = row.opening;
   const total = countUserMoves(view);
+  const lines = row.opening.group.leaves.length;
   return (
     <Card onPress={() => router.push(`/drill/${encodeURIComponent(key)}`)} style={styles.row}>
       <SideDot side={view.side} />
@@ -55,7 +55,8 @@ function OpeningRow({ row, now }: { row: TrainRow; now: number }) {
         </Text>
         <ProgressBar value={total === 0 ? 0 : learnedCount(view) / total} />
         <Text style={[styles.small, row.due > 0 && { color: colors.accent, fontWeight: '600' }]}>
-          {row.due > 0 ? `${row.due} due` : 'Nothing due'}
+          {row.due > 0 ? `${row.due} of ${lines}` : lines} {lines === 1 ? 'line' : 'lines'}
+          {row.due > 0 ? ' due' : ', none due'}
         </Text>
       </View>
       <View style={styles.last}>
