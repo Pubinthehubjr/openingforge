@@ -6,21 +6,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { EnginePanel } from '../../components/EnginePanel';
 import { LockableScrollView } from '../../components/ScrollLock';
+import { Button, Card, ProgressBar } from '../../components/ui';
 import { Chess } from 'chess.js';
-import { SIDE_IDS, SIDE_NAMES, findGroup, groupView, parseKey } from '../../lib/groups';
-import { MoveInput, ROOT_ID, isUserMove, moveLabel, pathTo } from '../../lib/repertoire';
-import { dueCount, extendLine, nextDueLabel, pickDrillLine, recordDrillAnswer } from '../../lib/srs';
+import { DrillLine, allLines, dueLines, linesThrough, shuffled, swapIn } from '../../lib/drill';
+import { SIDE_IDS, SIDE_NAMES, findGroup, groupView, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
+import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
+import { extendLine, recordDrillAnswer } from '../../lib/srs';
 import { recordTrained } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
-import { colors } from '../../theme';
+import { colors, space, type } from '../../theme';
 
-type Feedback = { kind: 'idle' } | { kind: 'right' } | { kind: 'wrong'; tried: string };
+type Feedback =
+  | { kind: 'idle' }
+  | { kind: 'right' }
+  | { kind: 'wrong'; tried: string }
+  /** A move from another of your lines, when the lines that have it are done. */
+  | { kind: 'other'; san: string };
 
 export default function Drill() {
-  // `focus` (position ids, comma-separated) drills those positions first, as the Your games screen does.
-  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
-  const queue = useRef(focus ? focus.split(',') : []);
-  const { get, update: updateSide } = useRepertoires();
+  // `focus` (position ids, comma-separated) drills only those positions, as the Your games screen does.
+  // `due` drills only the lines with moves due, as Home does.
+  const { id, focus, due } = useLocalSearchParams<{ id: string; focus?: string; due?: string }>();
+  const { get, update, repertoires, loaded } = useRepertoires();
   // "w" drills every White line, "w:Italian Game" only that opening's lines.
   const key = parseKey(id ?? '');
   const sideId = key ? SIDE_IDS[key.side] : '';
@@ -31,67 +38,76 @@ export default function Drill() {
     const g = findGroup(whole, key.name);
     return g ? groupView(whole, g) : undefined;
   }, [whole, key?.name]);
-  // Answers are recorded on the whole side, where the cards live.
-  const update = useCallback(
-    (_id: string, fn: Parameters<typeof updateSide>[1]) => updateSide(sideId, fn),
-    [updateSide, sideId],
-  );
-  const title = key ? key.name ?? `All ${SIDE_NAMES[key.side]} lines` : '';
+  const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
+  const title = !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
-  const [line, setLine] = useState<string[]>([]);
-  const [pos, setPos] = useState(0); // moves played so far along `line`
+  // This round's lines in the order they are played, and those that went wrong so far.
+  const [lines, setLines] = useState<DrillLine[] | null>(null);
+  const [note, setNote] = useState(''); // which lines these are, unless it is all of them
+  const [index, setIndex] = useState(0);
+  const [wrongLines, setWrongLines] = useState<DrillLine[]>([]);
+  const [pos, setPos] = useState(0); // moves played so far along the line
   const [feedback, setFeedback] = useState<Feedback>({ kind: 'idle' });
-  const [missed, setMissed] = useState<Set<string>>(new Set());
-  const [showAnswer, setShowAnswer] = useState(false);
-  const [practice, setPractice] = useState(false);
+  // About the current line: whether a wrong move was tried, and whether help was used.
+  const [slipped, setSlipped] = useState(false);
+  const [helped, setHelped] = useState(false);
+  // About the current move: whether it already counts as missed, and the help showing for it.
+  const [missedHere, setMissedHere] = useState(false);
+  const [help, setHelp] = useState<null | 'hint' | 'answer'>(null);
+  const [skippedLast, setSkippedLast] = useState(false);
   const [engineOn, setEngineOn] = useState(false);
-  // Moves before this one are played for you, to reach the position being drilled.
-  const [autoUntil, setAutoUntil] = useState(0);
-  const [focused, setFocused] = useState(false);
-  const [stats, setStats] = useState({ right: 0, wrong: 0, lines: 0 });
-  const started = useRef(false);
 
-  const startLine = useCallback(
-    (forcePractice?: boolean) => {
-      if (!rep) return;
-      let target = queue.current.shift();
-      while (target && !rep.nodes[target]?.children.length) target = queue.current.shift();
-      setFocused(!!target);
-      if (target) {
-        const before = pathTo(rep, target).map((n) => n.id);
-        setPractice(false);
-        setAutoUntil(before.length);
-        setLine([...before, ...extendLine(rep, target)]);
-      } else {
-        const due = dueCount(rep) > 0;
-        const usePractice = forcePractice ?? !due;
-        setPractice(usePractice);
-        setAutoUntil(0);
-        setLine(pickDrillLine(rep, Date.now(), Math.random, !usePractice));
-      }
-      setPos(0);
-      setFeedback({ kind: 'idle' });
-      setMissed(new Set());
-      setShowAnswer(false);
-      setEngineOn(false);
+  const resetLine = useCallback(() => {
+    setPos(0);
+    setFeedback({ kind: 'idle' });
+    setSlipped(false);
+    setHelped(false);
+    setMissedHere(false);
+    setHelp(null);
+    setEngineOn(false);
+  }, []);
+
+  /** Starts a round with these lines, in a new random order. */
+  const startRound = useCallback(
+    (round: DrillLine[], about = '') => {
+      setNote(about);
+      setLines(shuffled(round));
+      setIndex(0);
+      setWrongLines([]);
+      setSkippedLast(false);
+      resetLine();
     },
-    [rep],
+    [resetLine],
   );
 
-  useEffect(() => {
-    if (rep && !started.current) {
-      started.current = true;
-      startLine();
-    }
-  }, [rep, startLine]);
+  /** What "all lines" means here: the opening's lines, or those through the positions asked for. */
+  const everyLine = useCallback((): DrillLine[] => {
+    if (!rep) return [];
+    return focus ? linesThrough(rep, focus.split(',')) : allLines(rep);
+  }, [rep, focus]);
 
-  const currentId = pos === 0 ? ROOT_ID : line[pos - 1];
+  const started = useRef(false);
+  useEffect(() => {
+    if (!loaded || !rep || started.current) return;
+    started.current = true;
+    const all = everyLine();
+    const dueNow = due ? dueLines(rep, shuffled(all)) : [];
+    if (dueNow.length > 0) startRound(dueNow, 'Lines with moves due');
+    else startRound(all, focus ? 'From your games' : '');
+  }, [loaded, rep, due, focus, everyLine, startRound]);
+
+  const line = lines?.[index];
+  const path = line?.path ?? [];
+  const autoUntil = line?.from ?? 0;
+  const currentId = pos === 0 ? ROOT_ID : path[pos - 1];
   const current = rep?.nodes[currentId];
-  const nextId = line[pos];
-  const finished = !!rep && line.length > 0 && pos >= line.length;
+  const nextId = path[pos];
+  const finished = !!rep && path.length > 0 && pos >= path.length;
   const userToMove = !!rep && !!nextId && pos >= autoUntil && isUserMove(rep, nextId);
+  const last = !!lines && index === lines.length - 1;
+  const over = skippedLast || (finished && last);
 
   // Play the opponent's moves automatically, and everything before the position being drilled.
   useEffect(() => {
@@ -100,9 +116,24 @@ export default function Drill() {
     return () => clearTimeout(t);
   }, [rep, nextId, userToMove, pos, autoUntil]);
 
+  /** Counts the current move as missed, once: every move you know in this position is due again soon. */
+  const miss = useCallback(() => {
+    if (!current || missedHere) return;
+    setMissedHere(true);
+    update(sideId, (r) =>
+      current.children.filter((c) => r.nodes[c] && isUserMove(r, c)).reduce((acc, c) => recordDrillAnswer(acc, c, false), r),
+    );
+  }, [current, missedHere, update, sideId]);
+
+  const giveHelp = (kind: 'hint' | 'answer') => {
+    setHelp(kind);
+    setHelped(true);
+    miss();
+  };
+
   const onMove = useCallback(
     (move: MoveInput) => {
-      if (!rep || !current || !userToMove) return;
+      if (!rep || !lines || !current || !userToMove) return;
       const chess = new Chess(current.fen);
       let uci: string;
       try {
@@ -115,40 +146,51 @@ export default function Drill() {
       if (!match) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         setFeedback({ kind: 'wrong', tried: uci });
-        if (!missed.has(nextId)) {
-          setMissed((s) => new Set(s).add(nextId));
-          setStats((s) => ({ ...s, wrong: s.wrong + 1 }));
-          // A miss counts against every move you know in this position.
-          const alternatives = current.children.filter((c) => isUserMove(rep, c));
-          update(rep.id, (r) => alternatives.reduce((acc, c) => recordDrillAnswer(acc, c, false), r));
-        }
+        setSlipped(true);
+        miss();
         return;
       }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const wasMissed = missed.has(nextId);
-      if (!wasMissed) {
-        setStats((s) => ({ ...s, right: s.right + 1 }));
-        update(rep.id, (r) => recordDrillAnswer(r, match, true));
-      }
-      setFeedback({ kind: 'right' });
-      setShowAnswer(false);
       if (match !== nextId) {
-        // You played another move from your repertoire: follow that line instead.
-        setLine((l) => [...l.slice(0, pos), match, ...extendLine(rep, match)]);
+        // Another move from your lines. Play a line that has it now, and this one later.
+        let next = swapIn(lines, index, pos, match);
+        if (!next && focus) {
+          next = lines.map((l, i) => (i === index ? { ...l, path: [...path.slice(0, pos), match, ...extendLine(rep, match)] } : l));
+        }
+        if (!next) {
+          setFeedback({ kind: 'other', san: rep.nodes[match].san });
+          return;
+        }
+        setLines(next);
       }
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (!missedHere) update(sideId, (r) => recordDrillAnswer(r, match, true));
+      setFeedback({ kind: 'right' });
+      setMissedHere(false);
+      setHelp(null);
       setPos((p) => p + 1);
     },
-    [rep, current, userToMove, nextId, missed, pos, update],
+    [rep, lines, index, path, current, userToMove, nextId, missedHere, pos, update, sideId, miss, focus],
   );
 
   useEffect(() => {
-    if (!finished) return;
-    setStats((s) => ({ ...s, lines: s.lines + 1 }));
-    const leaf = line[line.length - 1];
-    updateSide(sideId, (r) => recordTrained(r, leaf));
+    if (!finished || !line) return;
+    const leaf = line.path[line.path.length - 1];
+    update(sideId, (r) => recordTrained(r, leaf));
+    if (slipped || helped) setWrongLines((l) => [...l, line]);
     // Only when a line is finished, not when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished]);
+
+  const nextLine = () => {
+    setIndex((i) => i + 1);
+    resetLine();
+  };
+  /** A skipped line was not solved, so it comes back with the ones that went wrong. */
+  const skip = () => {
+    if (line) setWrongLines((l) => [...l, line]);
+    if (last) setSkippedLast(true);
+    else nextLine();
+  };
 
   const lastMove = useMemo(() => (current?.uci ? uciToMove(current.uci) : null), [current]);
 
@@ -160,7 +202,9 @@ export default function Drill() {
     );
   }
 
-  if (line.length === 0) {
+  if (!lines) return <View style={styles.screen} />;
+
+  if (lines.length === 0) {
     return (
       <SafeAreaView style={[styles.screen, styles.center]}>
         <Stack.Screen options={{ title: `Drill: ${title}` }} />
@@ -179,38 +223,45 @@ export default function Drill() {
     marks[feedback.tried.slice(2, 4)] = colors.wrong;
   }
   const arrows: Arrow[] = [];
-  if (showAnswer && current && userToMove) {
-    for (const c of current.children) {
-      if (isUserMove(rep, c)) arrows.push({ ...uciToMove(rep.nodes[c].uci), color: colors.good });
-    }
+  if (userToMove && !over && help) {
+    const { from, to } = uciToMove(rep.nodes[nextId].uci);
+    if (help === 'hint') marks[from] = colors.selected;
+    else arrows.push({ from, to, color: colors.good });
   }
 
-  const due = dueCount(rep);
   const prompt = finished
-    ? missed.size === 0
-      ? 'Line complete, no mistakes.'
-      : `Line complete. You missed ${missed.size === 1 ? '1 move, which' : `${missed.size} moves, which`} will come back in 10 minutes.`
-    : pos < autoUntil
-      ? 'Playing up to where you left your line…'
-      : !userToMove
-        ? 'Opponent is moving…'
-        : feedback.kind === 'wrong'
-          ? 'Not in your repertoire. Try again.'
-          : feedback.kind === 'right'
-            ? 'Correct! Your move.'
-            : 'Your move.';
+    ? helped
+      ? 'Solved with hint'
+      : 'Solved'
+    : skippedLast
+      ? 'Line skipped'
+      : pos < autoUntil
+        ? 'Playing up to where you left your line…'
+        : !userToMove
+          ? 'Opponent is moving…'
+          : feedback.kind === 'wrong'
+            ? 'Not in your repertoire. Try again.'
+            : feedback.kind === 'other'
+              ? `${feedback.san} is in your lines too. This line has another move.`
+              : feedback.kind === 'right'
+                ? 'Correct! Your move.'
+                : 'Your move.';
+  const solved = lines.length - wrongLines.length;
 
-  const playedSoFar = line.slice(0, pos).map((nid, i) => moveLabel(i + 1, rep.nodes[nid].san)).join(' ');
+  const playedSoFar = path.slice(0, pos).map((nid, i) => moveLabel(i + 1, rep.nodes[nid].san)).join(' ');
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ title: `Drill: ${title}` }} />
       <LockableScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        <View style={styles.statusRow}>
-          <Text style={styles.muted}>{focused ? 'From your games' : practice ? 'Practice (nothing due)' : `${due} due`}</Text>
-          <Text style={styles.muted}>
-            ✓ {stats.right} ✗ {stats.wrong} · {stats.lines} {stats.lines === 1 ? 'line' : 'lines'}
-          </Text>
+        <View style={styles.status}>
+          <View style={styles.statusRow}>
+            <Text style={styles.count} accessibilityLabel={`Line ${index + 1} of ${lines.length}`}>
+              {index + 1}/{lines.length}
+            </Text>
+            {note ? <Text style={styles.muted}>{note}</Text> : null}
+          </View>
+          <ProgressBar value={(index + (finished || skippedLast ? 1 : 0)) / lines.length} />
         </View>
         <View style={{ alignItems: 'center' }}>
           {current ? (
@@ -218,7 +269,7 @@ export default function Drill() {
               fen={current.fen}
               size={boardSize}
               orientation={rep.side}
-              onMove={finished || !userToMove ? undefined : onMove}
+              onMove={over || !userToMove ? undefined : onMove}
               lastMove={lastMove}
               marks={marks}
               arrows={arrows}
@@ -230,7 +281,7 @@ export default function Drill() {
             style={[
               styles.prompt,
               feedback.kind === 'wrong' && !finished && { color: colors.bad },
-              (finished || feedback.kind === 'right') && { color: colors.good },
+              finished ? { color: helped ? colors.accent : colors.good } : feedback.kind === 'right' && { color: colors.good },
             ]}
           >
             {prompt}
@@ -239,34 +290,37 @@ export default function Drill() {
           <Text style={styles.moves}>{playedSoFar || ' '}</Text>
         </View>
 
-        {!finished && userToMove ? (
+        {over ? (
+          <Card style={[styles.section, { gap: space.md }]}>
+            <Text style={type.title}>Drill complete</Text>
+            <Text style={type.callout}>
+              {wrongLines.length === 0
+                ? `You solved ${lines.length === 1 ? 'the line' : `all ${lines.length} lines`} with no mistakes or hints.`
+                : `You solved ${solved} of ${lines.length} ${lines.length === 1 ? 'line' : 'lines'} with no mistakes or hints.`}
+            </Text>
+            {wrongLines.length > 0 ? (
+              <Button title={`Drill lines with mistakes (${wrongLines.length})`} onPress={() => startRound(wrongLines, 'Lines with mistakes')} />
+            ) : null}
+            <Button
+              title="Drill all lines"
+              kind={wrongLines.length > 0 ? 'secondary' : 'primary'}
+              onPress={() => startRound(everyLine(), focus ? 'From your games' : '')}
+            />
+          </Card>
+        ) : finished ? (
+          <Button title="Next line" onPress={nextLine} style={styles.section} />
+        ) : userToMove ? (
           <View style={[styles.section, styles.row]}>
-            <Pressable style={styles.btn} onPress={() => setShowAnswer(true)}>
-              <Text style={styles.btnText}>Show answer</Text>
-            </Pressable>
-            <Pressable style={styles.btn} onPress={() => startLine()}>
-              <Text style={styles.btnText}>Skip line</Text>
-            </Pressable>
+            <Button title="Hint" kind="secondary" disabled={help !== null} onPress={() => giveHelp('hint')} style={styles.help} />
+            <Button title="Show answer" kind="secondary" disabled={help === 'answer'} onPress={() => giveHelp('answer')} style={styles.help} />
+            <Button title="Skip line" kind="secondary" onPress={skip} style={styles.help} />
           </View>
         ) : null}
 
         {finished ? (
-          <>
-            <View style={[styles.section, styles.row]}>
-              <Pressable style={[styles.btn, styles.primary]} onPress={() => startLine()}>
-                <Text style={styles.primaryText}>{dueCount(rep) > 0 ? 'Next line' : 'Practice another'}</Text>
-              </Pressable>
-              <Pressable style={styles.btn} onPress={() => router.back()}>
-                <Text style={styles.btnText}>Done</Text>
-              </Pressable>
-            </View>
-            {dueCount(rep) === 0 ? (
-              <Text style={[styles.section, styles.muted]}>All caught up. {nextDueLabel(rep)}.</Text>
-            ) : null}
-            <View style={styles.section}>
-              <EnginePanel fen={current!.fen} enabled={engineOn} onToggle={() => setEngineOn((v) => !v)} />
-            </View>
-          </>
+          <View style={styles.section}>
+            <EnginePanel fen={current!.fen} enabled={engineOn} onToggle={() => setEngineOn((v) => !v)} />
+          </View>
         ) : null}
       </LockableScrollView>
     </SafeAreaView>
@@ -277,14 +331,16 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   big: { color: colors.text, fontSize: 20, fontWeight: '700' },
-  statusRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8 },
+  status: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, gap: 6 },
+  statusRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  count: { color: colors.text, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   section: { marginHorizontal: 12, marginTop: 12 },
   prompt: { color: colors.text, fontSize: 18, fontWeight: '700' },
   moves: { color: colors.muted, marginTop: 6, fontSize: 14 },
   muted: { color: colors.muted, fontSize: 14 },
-  row: { flexDirection: 'row', gap: 10 },
-  btn: { flex: 1, backgroundColor: colors.card, borderRadius: 8, paddingVertical: 12, alignItems: 'center' },
-  btnText: { color: colors.text, fontWeight: '600' },
+  row: { flexDirection: 'row', gap: 8 },
+  help: { flex: 1, paddingHorizontal: 4 },
+  btn: { borderRadius: 8, paddingVertical: 12, alignItems: 'center' },
   primary: { backgroundColor: colors.accent, paddingHorizontal: 20 },
   primaryText: { color: '#000', fontWeight: '700' },
 });

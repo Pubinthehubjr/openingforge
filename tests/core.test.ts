@@ -13,7 +13,7 @@ import {
   promoteNode,
   Repertoire,
 } from '../src/lib/repertoire';
-import { dueCount, extendLine, pickDrillLine, recordDrillAnswer, review } from '../src/lib/srs';
+import { dueCount, extendLine, recordDrillAnswer, review } from '../src/lib/srs';
 
 function play(rep: Repertoire, parent: string, ...ucis: string[]) {
   let cur = parent;
@@ -103,7 +103,7 @@ test('drill lines prefer due moves and only due cards advance', () => {
   for (const id of [e4, left]) rep = recordDrillAnswer(rep, id, true, now);
   assert.equal(dueCount(rep, now), 1);
   for (let i = 0; i < 20; i++) {
-    const line = pickDrillLine(rep, now, Math.random, true);
+    const line = extendLine(rep, ROOT_ID, now);
     assert.equal(line[line.length - 1], right);
   }
   // Correct answer on a card that is not due changes nothing
@@ -114,5 +114,5 @@ test('drill lines prefer due moves and only due cards advance', () => {
   rep = recordDrillAnswer(rep, left, false, now);
   assert.equal(rep.cards[left].lapses, 1);
   assert.deepEqual(extendLine(rep, left), []);
-  assert.deepEqual(pickDrillLine(createRepertoire('e', 'w'), now), []);
+  assert.deepEqual(extendLine(createRepertoire('e', 'w'), ROOT_ID, now), []);
 });

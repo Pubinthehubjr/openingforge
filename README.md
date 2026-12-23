@@ -23,9 +23,10 @@ they stick.
   playing something else creates a branch. Promote any branch to the main line, delete moves, add notes.
 - **Stockfish 19** (lite NNUE) runs on the phone, offline: evaluation and the top 3 lines.
   Tap a line to add its move to your repertoire.
-- **How drills work**: the app plays your opponent's moves and you answer with yours. Each of your moves is a
-  flashcard on an SM-2 style schedule: misses come back in minutes, correct answers come back after
-  1 day, 3 days and then further apart.
+- **How drills work**: every line of the opening, one after another in a random order. The app plays your
+  opponent's moves and you answer with yours, with a hint if you need one. At the end, go again with all
+  the lines or only the ones that went wrong. Each of your moves is also a flashcard on an SM-2 style
+  schedule, which decides what Home says is due.
 - **Your real games**: enter a Lichess username to see where your recent games left your lines, and
   drill the moves you missed. No login needed.
 - **Mistake check**: Stockfish looks through your own moves on the phone and points out the ones that

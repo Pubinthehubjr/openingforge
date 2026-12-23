@@ -16,7 +16,7 @@ import {
 } from '../src/lib/groups';
 import { cardOf, cardOfLine, familyOf, lineOpening, openingName } from '../src/lib/openings';
 import { ROOT_ID, Repertoire, addMove, createRepertoire, pathTo, setComment } from '../src/lib/repertoire';
-import { pickDrillLine, recordDrillAnswer } from '../src/lib/srs';
+import { extendLine, recordDrillAnswer } from '../src/lib/srs';
 import { trainingSummary } from '../src/lib/stats';
 
 /** Adds a line given in SAN from the start, returning the repertoire and the last move's node id. */
@@ -79,7 +79,7 @@ test('lines are grouped by opening, sharing their common moves', () => {
   const sicilian = groupView(rep, groups[1]);
   assert.equal(Object.keys(sicilian.cards).length, 2); // e4 and Nf3
   for (let i = 0; i < 10; i++) {
-    const ids = pickDrillLine(sicilian, 0);
+    const ids = extendLine(sicilian, ROOT_ID, 0);
     assert.deepEqual(ids.map((id) => rep.nodes[id].san), ['e4', 'c5', 'Nf3']);
   }
   // Every first move has a name, so "Other lines" is only for damaged data; it sorts last.

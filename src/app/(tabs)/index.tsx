@@ -62,7 +62,7 @@ export default function Home() {
             <Button
               title="Start"
               icon={icons.play}
-              onPress={() => router.push(`/drill/${encodeURIComponent(first.rep.id)}`)}
+              onPress={() => router.push(`/drill/${encodeURIComponent(first.rep.id)}?due=1`)}
             />
           </Card>
         ) : (

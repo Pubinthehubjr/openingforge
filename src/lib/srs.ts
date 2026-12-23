@@ -1,4 +1,4 @@
-import { CardState, MoveNode, Repertoire, ROOT_ID, isUserMove, newCard } from './repertoire';
+import { CardState, MoveNode, Repertoire, isUserMove, newCard } from './repertoire';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -51,21 +51,9 @@ function dueInSubtree(rep: Repertoire, nodeId: string, now: number, memo: Map<st
 }
 
 /**
- * Chooses a line to drill, from the start to a leaf. At each branch it prefers the move
- * with the most due moves after it, picking at random among ties, so due moves come up first.
- * Returns the node ids of the chosen line, or an empty list if there is nothing to drill.
+ * Continues a line from `fromId` (exclusive) to its end. At each branch it takes the move with the most
+ * due moves after it, picking at random among ties.
  */
-export function pickDrillLine(
-  rep: Repertoire,
-  now = Date.now(),
-  rand: () => number = Math.random,
-  onlyDue = false,
-): string[] {
-  if (onlyDue && dueInSubtree(rep, ROOT_ID, now, new Map()) === 0) return [];
-  return extendLine(rep, ROOT_ID, now, rand);
-}
-
-/** Continues a drill line from `fromId` (exclusive) to a leaf, using the same rule as pickDrillLine. */
 export function extendLine(
   rep: Repertoire,
   fromId: string,

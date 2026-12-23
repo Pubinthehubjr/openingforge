@@ -35,7 +35,7 @@ export interface Group {
 }
 
 /** Ends of all lines, in tree order (main line first). */
-function leavesOf(rep: Repertoire): string[] {
+export function leavesOf(rep: Repertoire): string[] {
   const out: string[] = [];
   const walk = (id: string) => {
     const n = rep.nodes[id];
