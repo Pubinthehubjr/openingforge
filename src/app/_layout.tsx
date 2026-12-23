@@ -8,6 +8,9 @@ import { ReminderSync } from '../lib/reminderService';
 import { RepertoireStoreProvider } from '../lib/store';
 import { colors } from '../theme';
 
+/** Expo Router shows this when any screen breaks. */
+export { ErrorScreen as ErrorBoundary } from '../components/ErrorScreen';
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>

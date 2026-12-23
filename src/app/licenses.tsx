@@ -7,13 +7,13 @@ import components from '../legal/components.json';
 import notices from '../legal/notices.json';
 import { Icon, icons } from '../components/ui';
 import { colors } from '../theme';
+import { VERSION_LABEL } from '../version';
 
 // The GPL requires the app to show a copyright notice, that there is no warranty, that people may share
 // it under the GPL, the licence itself, and where to get the source code. Keep the notice at the top in
 // view; the rest may be collapsed. scripts/licenses.mjs checks that Settings links to this screen.
 
 const SOURCE_URL: string = Constants.expoConfig?.extra?.sourceCodeUrl ?? '';
-const VERSION = Constants.expoConfig?.version ?? '';
 
 function Expandable({ title, subtitle, text }: { title: string; subtitle?: string; text: string }) {
   const [open, setOpen] = useState(false);
@@ -57,7 +57,7 @@ export default function Licenses() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ title: 'About and licences' }} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.h1}>OpeningForge {VERSION}</Text>
+        <Text style={styles.h1}>OpeningForge {VERSION_LABEL}</Text>
         <Text style={styles.p}>
           © 2026 the OpeningForge developers. Free software you may share and change under the GNU GPL, version 3 or later
           (see Licence below). It comes with no warranty.

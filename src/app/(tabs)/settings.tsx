@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -12,8 +11,8 @@ import { BookState, useBookState } from '../../book/bookStore';
 import { GetBookCard } from '../../components/BookGate';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
+import { VERSION } from '../../version';
 
-const VERSION = Constants.expoConfig?.version ?? '';
 
 function bookDetail(s: BookState): string {
   if (s.kind === 'ready') return s.updating ? `Updating ${s.updating.total ? Math.round((100 * s.updating.written) / s.updating.total) : 0}%` : s.update ? 'Update available' : `${Math.round(s.bytes / 1e6)} MB`;
