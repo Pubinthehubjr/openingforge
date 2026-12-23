@@ -17,6 +17,7 @@ import { PathStep } from '../../book/bookView';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { BookPanel } from '../../components/BookPanel';
 import { LockableScrollView } from '../../components/ScrollLock';
+import { Icon, IconName, icons } from '../../components/ui';
 import { EvalBar } from '../../components/EvalBar';
 import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
@@ -251,11 +252,11 @@ export default function RepertoireEditor() {
         </Text>
 
         <View style={styles.controls}>
-          <Ctrl label="⏮" onPress={() => setLine((l) => ({ ...l, cursor: 0 }))} disabled={line.cursor === 0} />
-          <Ctrl label="◀" onPress={back} disabled={line.cursor === 0} />
-          <Ctrl label="▶" onPress={() => setLine((l) => forward(rep, l))} disabled={!canGoForward(rep, line)} />
-          <Ctrl label="⏭" onPress={() => setLine((l) => toEnd(rep, l))} disabled={!canGoForward(rep, line)} />
-          <Ctrl label="⇅" onPress={() => setFlipped((f) => !f)} />
+          <Ctrl icon={icons.first} label="Start of the line" onPress={() => setLine((l) => ({ ...l, cursor: 0 }))} disabled={line.cursor === 0} />
+          <Ctrl icon={icons.back} label="Back one move" onPress={back} disabled={line.cursor === 0} />
+          <Ctrl icon={icons.chevron} label="Forward one move" onPress={() => setLine((l) => forward(rep, l))} disabled={!canGoForward(rep, line)} />
+          <Ctrl icon={icons.last} label="End of the line" onPress={() => setLine((l) => toEnd(rep, l))} disabled={!canGoForward(rep, line)} />
+          <Ctrl icon={icons.flip} label="Flip the board" onPress={() => setFlipped((f) => !f)} />
         </View>
 
         <View style={styles.section}>
@@ -392,10 +393,10 @@ function finalScore(fen: string): { cp?: number; mate?: number } {
   return { cp: fen.split(' ')[1] === 'w' ? -10000 : 10000 };
 }
 
-function Ctrl({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+function Ctrl({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={[styles.ctrl, disabled && { opacity: 0.35 }]}>
-      <Text style={styles.ctrlText}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={[styles.ctrl, disabled && { opacity: 0.35 }]}>
+      <Icon name={icon} size={18} color={colors.text} />
     </Pressable>
   );
 }
@@ -426,7 +427,6 @@ const styles = StyleSheet.create({
   opening: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 8, marginHorizontal: 12 },
   controls: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8, paddingHorizontal: 12 },
   ctrl: { backgroundColor: colors.card, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 16 },
-  ctrlText: { color: colors.text, fontSize: 18 },
   section: { marginHorizontal: 12, marginTop: 10 },
   card: { backgroundColor: colors.card, borderRadius: 10, padding: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
