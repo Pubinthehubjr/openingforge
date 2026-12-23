@@ -50,6 +50,13 @@ for _ in $(seq 120); do
   sleep 2
 done
 [ -n "$booted" ] || fail 'The emulator never finished starting'
+online=
+for _ in $(seq 60); do
+  # Only the name lookup matters: GitHub's runners don't let pings out.
+  adb shell ping -c 1 -W 1 github.com 2>&1 | grep -q '^PING' && online=1 && break
+  sleep 2
+done
+[ -n "$online" ] || fail 'The emulator has no internet connection'
 adb install "$APK"
 adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null
 

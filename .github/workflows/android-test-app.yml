@@ -88,7 +88,7 @@ jobs:
           echo no | "$SDK/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 -partition-size 6000 > emulator.log 2>&1 &
+            -gpu swiftshader_indirect -dns-server 8.8.8.8,1.1.1.1 -memory 4096 -partition-size 6000 > emulator.log 2>&1 &
       - name: Install the app and use it as a new user would
         run: bash scripts/try-android-app.sh OpeningForge.apk
       - uses: actions/upload-artifact@v5
