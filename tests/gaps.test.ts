@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Chess } from 'chess.js';
 import { AppBook } from '../src/book/appBook';
-import { findGaps } from '../src/book/gaps';
+import { findGaps, gapTitle } from '../src/book/gaps';
 import { emptySide, findGroup } from '../src/lib/groups';
 import { ROOT_ID, Repertoire, addMove } from '../src/lib/repertoire';
 
@@ -77,4 +77,19 @@ test('rare replies and positions outside the book are left out', () => {
   // A line the book does not know produces no gaps past where the book stops.
   const odd = lines(emptySide('w'), 'a4 h5 Ra3 Rh6 Rg3 Rg6 Rxg6');
   assert.ok(findGaps(odd, lookup).every((g) => g.sans.length <= 4));
+});
+
+test('a gap is named by its opening and the move to answer', () => {
+  const none = new Set<string>();
+  const title = (rep: Repertoire, line: string, uci?: string, both = none) => {
+    let nodeId = ROOT_ID;
+    const sans = line.split(' ');
+    for (const san of uci ? sans.slice(0, -1) : sans) nodeId = rep.nodes[nodeId].children.find((c) => rep.nodes[c].san === san)!;
+    return gapTitle(rep, { kind: uci ? 'reply' : 'yourMove', nodeId, uci, sans, chance: 1 }, both);
+  };
+  const qga = lines(emptySide('w'), 'd4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O');
+  assert.equal(title(qga, 'd4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6', 'a7a6'), "Queen's Gambit Accepted, 6.a6");
+  const petrov = lines(emptySide('w'), 'e4 e5 Nf3 Nf6 Nc3 Nc6');
+  assert.equal(title(petrov, 'e4 e5 Nf3 Nf6 Nc3 Nc6'), "Petrov's Defense, after 3.Nc6");
+  assert.equal(title(petrov, 'e4 e5 Nf3 Nf6 Nc3 Nc6', undefined, new Set(["Petrov's Defense"])), "Petrov's Defense (White), after 3.Nc6");
 });

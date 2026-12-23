@@ -5,11 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { formatOneIn } from '../../book/bookView';
+import { gapTitle } from '../../book/gaps';
 import { useGaps } from '../../book/useGaps';
 import { practisedSince } from '../../lib/gameScan';
 import { useGames, useScan } from '../../lib/gamesService';
-import { SIDE_IDS, openingGroups } from '../../lib/groups';
-import { Repertoire, moveLabel } from '../../lib/repertoire';
+import { SIDE_IDS, openingGroups, playedAsBoth } from '../../lib/groups';
+import type { Repertoire } from '../../lib/repertoire';
 import { relativeTime, trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
@@ -106,6 +107,7 @@ export default function Home() {
 function NextGap({ white, black }: { white?: Repertoire; black?: Repertoire }) {
   const whiteGaps = useGaps(white, undefined);
   const blackGaps = useGaps(black, undefined);
+  const both = useMemo(() => playedAsBoth([white, black].filter((r): r is Repertoire => !!r)), [white, black]);
   if (!whiteGaps || !blackGaps) return null;
   const w = whiteGaps[0];
   const b = blackGaps[0];
@@ -123,7 +125,7 @@ function NextGap({ white, black }: { white?: Repertoire; black?: Repertoire }) {
         <SideDot side={side} />
         <Text style={[type.caption, { flex: 1 }]}>Next gap · {total} in all</Text>
       </View>
-      <Text style={styles.gapLine}>{gap.sans.map((san, i) => moveLabel(i + 1, san, i === 0)).join(' ')}</Text>
+      <Text style={styles.gapLine}>{gapTitle((side === 'w' ? white : black)!, gap, both)}</Text>
       <Text style={type.callout}>
         {gap.kind === 'reply' ? 'No answer prepared' : 'Your move is missing'} · you'd meet this in{' '}
         {formatOneIn(Math.max(1, Math.round(1 / gap.chance)))} games

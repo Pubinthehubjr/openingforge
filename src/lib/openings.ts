@@ -75,6 +75,17 @@ export function cardOfLine(fens: string[], side: 'w' | 'b'): string | undefined 
   return card;
 }
 
+/**
+ * The opening a line is in, more exactly than its card: "Queen's Gambit Accepted", not "Queen's Gambit".
+ * Lines on the Petrov's card are all called that.
+ */
+export function openingOfLine(fens: string[], side: 'w' | 'b'): string | undefined {
+  const name = lineOpening(fens);
+  if (!name) return undefined;
+  const petrov = "Petrov's Defense";
+  return cardOfLine(fens, side) === petrov ? petrov : familyOf(name);
+}
+
 /** The most specific name along a line of positions (the last named one), if any. */
 export function lineOpening(fens: string[]): string | undefined {
   for (let i = fens.length - 1; i >= 0; i--) {
