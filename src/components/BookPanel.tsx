@@ -102,7 +102,7 @@ function Row({ row, known, showOneIn, side, onPress }: {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       <View style={styles.rowHead}>
-        <Text style={[styles.san, known && { color: colors.accent }]} numberOfLines={1}>
+        <Text style={[styles.san, known && { color: colors.good }]} numberOfLines={1}>
           {row.san}
           {known ? ' ✓' : ''}
         </Text>

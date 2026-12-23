@@ -216,6 +216,10 @@ export default function RepertoireEditor() {
     !!node && node.children.length > 1 && node.children.every((c) => isUserMove(rep, c));
   const firstUnsaved = line.entries.findIndex((e) => !e.savedId);
   const known = new Set((savedId ? rep.nodes[savedId]?.children ?? [] : []).map((c) => rep.nodes[c]?.uci));
+  // Green for the moves saved here, and Stockfish's choice on top.
+  const best = engineOn ? bestArrow : null;
+  const saved = [...known].filter((u): u is string => !!u).map((u): Arrow => ({ ...uciToMove(u), color: colors.good }));
+  const arrows = best ? [...saved, { ...best, thin: saved.some((a) => a.from === best.from && a.to === best.to) }] : saved;
   const playUci = (uci: string) => play({ ...uciToMove(uci), promotion: uci[4] });
 
   return (
@@ -245,7 +249,7 @@ export default function RepertoireEditor() {
             orientation={orientation}
             onMove={play}
             lastMove={lastMove}
-            arrows={engineOn && bestArrow ? [bestArrow] : []}
+            arrows={arrows}
           />
         </View>
 
