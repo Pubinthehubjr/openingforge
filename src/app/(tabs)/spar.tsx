@@ -1,28 +1,30 @@
 import { Chess } from 'chess.js';
-import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getBook, useBookState } from '../../book/bookStore';
-import { formatOneIn } from '../../book/bookView';
 import { Board, uciToMove } from '../../components/Board';
 import { RatingSlider } from '../../components/RatingSlider';
+import { SparReview, eventText } from '../../components/SparReview';
 import { LockableScrollView } from '../../components/ScrollLock';
 import { Button, Card, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { useEngine } from '../../engine/EngineProvider';
 import { SIDE_IDS, SIDE_NAMES, groupStart, openingGroups } from '../../lib/groups';
+import type { Check } from '../../lib/mistakes';
 import { MoveInput, START_FEN, Side, moveLabel } from '../../lib/repertoire';
 import {
   RATING_MAX,
   RATING_MIN,
   RATING_STEP,
   SparEvent,
+  SparResult,
   SparTrack,
   bookPool,
   engineMove,
   engineStrength,
   opponentChoice,
   ratingScales,
+  resultOf,
   startTrack,
   trackMove,
   trunkTo,
@@ -46,7 +48,9 @@ interface Game {
   rating: number;
   moves: { uci: string; san: string; fen: string }[];
   track: SparTrack;
-  result?: string;
+  result?: SparResult;
+  /** Stockfish's verdicts on your moves, by ply, filled in by the review. */
+  checks: Record<number, Check>;
 }
 
 export default function Spar() {
@@ -55,6 +59,7 @@ export default function Spar() {
   const [choice, setChoice] = useState<string>(RANDOM);
   const [rating, setRating] = useState(1500);
   const [game, setGame] = useState<Game | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const book = useBookState();
 
   const start = useCallback(() => {
@@ -70,11 +75,35 @@ export default function Spar() {
       rating,
       moves: [],
       track: startTrack(rep),
+      checks: {},
     });
   }, [groups, choice, rating, get]);
 
+  const saveCheck = useCallback((ply: number, check: Check) => setGame((g) => g && { ...g, checks: { ...g.checks, [ply]: check } }), []);
+
   if (game) {
-    return <GameView game={game} setGame={setGame} onNew={() => setGame(null)} onAgain={start} />;
+    const again = () => {
+      setReviewing(false);
+      start();
+    };
+    const settings = () => {
+      setReviewing(false);
+      setGame(null);
+    };
+    return reviewing ? (
+      <SparReview
+        side={game.side}
+        moves={game.moves}
+        track={game.track}
+        checks={game.checks}
+        onCheck={saveCheck}
+        onBack={() => setReviewing(false)}
+        onAgain={again}
+        onSettings={settings}
+      />
+    ) : (
+      <GameView game={game} setGame={setGame} onNew={settings} onAgain={again} onReview={() => setReviewing(true)} />
+    );
   }
 
   const scales = ratingScales(rating);
@@ -143,11 +172,13 @@ function GameView({
   setGame,
   onNew,
   onAgain,
+  onReview,
 }: {
   game: Game;
   setGame: React.Dispatch<React.SetStateAction<Game | null>>;
   onNew: () => void;
   onAgain: () => void;
+  onReview: () => void;
 }) {
   const { get } = useRepertoires();
   const rep = get(SIDE_IDS[game.side])!;
@@ -188,7 +219,7 @@ function GameView({
         }
         const played = m.from + m.to + (m.promotion ?? '');
         const track = trackMove(rep, g.track, from, g.moves.length, played, lookup, bookPool(g.rating));
-        const result = resultOf(chess, g.side);
+        const result = resultOf(chess, g.side, [START_FEN, ...g.moves.map((x) => x.fen), chess.fen()]);
         return { ...g, moves: [...g.moves, { uci: played, san: m.san, fen: chess.fen() }], track, result };
       });
     },
@@ -252,8 +283,26 @@ function GameView({
   const resign = () =>
     Alert.alert('Resign this game?', undefined, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Resign', style: 'destructive', onPress: () => setGame((g) => (g ? { ...g, result: 'You resigned' } : g)) },
+      { text: 'Resign', style: 'destructive', onPress: () => setGame((g) => (g ? { ...g, result: { outcome: 'loss', how: 'by resigning' } } : g)) },
     ]);
+
+  // Shown a moment after the last move, so the final position can be seen first. Coming back from the
+  // review, it stays closed.
+  const [popup, setPopup] = useState(false);
+  const wasOver = useRef(over);
+  useEffect(() => {
+    if (!over || wasOver.current) {
+      wasOver.current = over;
+      return;
+    }
+    wasOver.current = true;
+    const t = setTimeout(() => setPopup(true), 900);
+    return () => clearTimeout(t);
+  }, [over]);
+  const leave = (next: () => void) => () => {
+    setPopup(false);
+    next();
+  };
 
   const last = game.moves[game.moves.length - 1];
   const scales = ratingScales(game.rating);
@@ -284,7 +333,7 @@ function GameView({
         <View style={styles.section}>
           <Text style={[styles.status, over && { color: colors.accent }]}>
             {over
-              ? game.result
+              ? `${OUTCOMES[game.result!.outcome]} ${game.result!.how}`
               : thinking
                 ? 'Opponent is thinking…'
                 : !inLines && engine.status === 'loading'
@@ -310,64 +359,82 @@ function GameView({
           <View style={[styles.section, { gap: space.sm }]}>
             <SectionLabel>Notes</SectionLabel>
             {game.track.events.map((e, i) => (
-              <EventRow key={i} event={e} side={game.side} showActions={over} />
+              <EventRow key={i} event={e} />
             ))}
           </View>
         ) : null}
 
-        <View style={[styles.section, styles.actions]}>
-          {over ? (
-            <>
-              <Button title="Play again" icon={icons.play} onPress={onAgain} style={{ flex: 1 }} />
-              <Button title="Change settings" kind="secondary" onPress={onNew} style={{ flex: 1 }} />
-            </>
-          ) : (
-            <>
-              <Button title="Resign" kind="secondary" onPress={resign} style={{ flex: 1 }} />
-              <Button title="New game" kind="ghost" onPress={onNew} style={{ flex: 1 }} />
-            </>
-          )}
-        </View>
+        {over ? (
+          <View style={[styles.section, { gap: space.sm, marginTop: space.lg }]}>
+            <OverButtons canReview={game.moves.length > 0} onReview={onReview} onAgain={onAgain} onSettings={onNew} />
+          </View>
+        ) : (
+          <View style={[styles.section, styles.actions]}>
+            <Button title="Resign" kind="secondary" onPress={resign} style={{ flex: 1 }} />
+            <Button title="New game" kind="ghost" onPress={onNew} style={{ flex: 1 }} />
+          </View>
+        )}
       </LockableScrollView>
+      {game.result ? (
+        <Modal visible={popup} transparent animationType="fade" onRequestClose={() => setPopup(false)}>
+          <View style={styles.backdrop}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setPopup(false)} accessibilityLabel="Close" />
+            <View style={styles.popup}>
+              <View style={[styles.stripe, { backgroundColor: OUTCOME_COLORS[game.result.outcome] }]} />
+              <Text style={type.largeTitle}>{OUTCOMES[game.result.outcome]}</Text>
+              <Text style={[type.callout, { marginTop: -space.sm }]}>
+                {game.result.how} · {title}
+              </Text>
+              <Text style={type.body}>{openingSummary(game.track)}</Text>
+              <OverButtons
+                canReview={game.moves.length > 0}
+                onReview={leave(onReview)}
+                onAgain={leave(onAgain)}
+                onSettings={leave(onNew)}
+              />
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </SafeAreaView>
   );
 }
 
-function EventRow({ event, side, showActions }: { event: SparEvent; side: Side; showActions: boolean }) {
-  const ply = event.ply + 1;
-  const open = (play?: string) =>
-    router.push(`/rep/${SIDE_IDS[side]}?at=${encodeURIComponent(event.nodeId)}${play ? `&play=${play}` : ''}`);
-  let text: string;
-  let action: { label: string; onPress: () => void } | null = null;
-  if (event.kind === 'left') {
-    text = `${moveLabel(ply, event.san, true)}: you left your lines. They have ${event.expected.join(' or ')} here.`;
-    action = { label: 'Review', onPress: () => open() };
-  } else if (event.kind === 'newMove') {
-    const often = event.chance ? ` You'd meet it in ${formatOneIn(Math.max(1, Math.round(1 / event.chance)))} games.` : '';
-    text = `${moveLabel(ply, event.san, true)}: a move you have not prepared.${often}`;
-    action = { label: 'Add an answer', onPress: () => open(event.uci) };
-  } else {
-    text = ply === 0 ? 'Your lines have no moves yet.' : `After move ${Math.ceil(ply / 2)}: your lines end here. Stockfish took over.`;
-  }
+const OUTCOMES = { win: 'You won', loss: 'You lost', draw: 'Draw' };
+const OUTCOME_COLORS = { win: colors.good, loss: colors.bad, draw: colors.muted };
+
+/** One sentence on how the opening went. */
+function openingSummary({ knew, events }: SparTrack): string {
+  const memory = `You played ${knew} ${knew === 1 ? 'move' : 'moves'} from your lines.`;
+  const e = events[0];
+  if (!e) return memory;
+  const move = Math.floor(e.ply / 2) + 1;
+  if (e.kind === 'left') return `${memory} You left them on move ${move}.`;
+  if (e.kind === 'newMove') return `${memory} Your opponent surprised you on move ${move}.`;
+  return knew > 0 ? `${memory} You reached the end of them.` : memory;
+}
+
+function OverButtons({ canReview, onReview, onAgain, onSettings }: {
+  canReview: boolean;
+  onReview: () => void;
+  onAgain: () => void;
+  onSettings: () => void;
+}) {
   return (
-    <Card style={styles.event}>
-      <Text style={[type.callout, { flex: 1, color: colors.text }]}>{text}</Text>
-      {showActions && action ? (
-        <Pressable onPress={action.onPress} hitSlop={6}>
-          <Text style={styles.link}>{action.label}</Text>
-        </Pressable>
-      ) : null}
-    </Card>
+    <>
+      <Button title="Review openings and mistakes" disabled={!canReview} onPress={onReview} />
+      <Button title="Play again" kind="secondary" onPress={onAgain} />
+      <Button title="Change settings" kind="ghost" onPress={onSettings} />
+    </>
   );
 }
 
-function resultOf(chess: Chess, side: Side): string | undefined {
-  if (chess.isCheckmate()) return chess.turn() === side ? 'Checkmate. You lost.' : 'Checkmate. You won!';
-  if (chess.isStalemate()) return 'Draw by stalemate.';
-  if (chess.isThreefoldRepetition()) return 'Draw by repetition.';
-  if (chess.isInsufficientMaterial()) return 'Draw: not enough material to mate.';
-  if (chess.isDraw()) return 'Draw by the 50-move rule.';
-  return undefined;
+function EventRow({ event }: { event: SparEvent }) {
+  return (
+    <Card style={styles.event}>
+      <Text style={[type.callout, { color: colors.text }]}>{eventText(event)}</Text>
+    </Card>
+  );
 }
 
 function Choice({ label, detail, side, on, onPress }: { label: string; detail?: string; side?: Side; on: boolean; onPress: () => void }) {
@@ -410,7 +477,9 @@ const styles = StyleSheet.create({
   status: { color: colors.text, fontSize: 17, fontWeight: '700' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
   moves: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  event: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
-  link: { color: colors.accent, fontWeight: '700', fontSize: 13 },
+  event: { padding: space.md },
+  backdrop: { flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: 'rgba(0,0,0,0.6)' },
+  popup: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.xl, gap: space.md, overflow: 'hidden' },
+  stripe: { position: 'absolute', left: 0, right: 0, top: 0, height: 5 },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.lg },
 });

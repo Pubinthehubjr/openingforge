@@ -4,17 +4,22 @@ import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import type { BookMove } from '../src/book/appBook';
 import { emptySide, findGroup, groupStart } from '../src/lib/groups';
+import type { Check } from '../src/lib/mistakes';
 import { ROOT_ID, Repertoire, START_FEN, addMove } from '../src/lib/repertoire';
 import {
   ENGINE_MIN_ELO,
   RATING_MAX,
   RATING_MIN,
+  SparEvent,
   bookPool,
   engineMove,
   engineStrength,
   opponentChoice,
   pickBookMove,
+  pliesToCheck,
   ratingScales,
+  resultOf,
+  reviewMoments,
   startTrack,
   trackMove,
   trunkTo,
@@ -160,4 +165,33 @@ test('the game is followed through your lines, noting where it leaves them', () 
   assert.equal(w.knew, 2);
   // Empty lines: noted from the start.
   assert.deepEqual(startTrack(emptySide('w')).events.map((e) => e.kind), ['linesEnd']);
+});
+
+test('after a game, only moves outside your lines are checked', () => {
+  const left: SparEvent = { kind: 'left', ply: 4, nodeId: 'x', san: 'a3', expected: ['Nc3'] };
+  assert.deepEqual(pliesToCheck(9, 'w', [left]), [4, 6, 8]);
+  assert.deepEqual(pliesToCheck(9, 'b', [{ kind: 'newMove', ply: 4, nodeId: 'x', uci: 'a2a3', san: 'a3', chance: null }]), [5, 7]);
+  assert.deepEqual(pliesToCheck(9, 'w', []), []);
+});
+
+test('review moments are in order, joining a mistake to the move that left the lines', () => {
+  const left: SparEvent = { kind: 'left', ply: 4, nodeId: 'x', san: 'a3', expected: ['Nc3'] };
+  const c = (after: number): Check => ({ before: 50, after, best: 'b1c3', line: ['Nc3'] });
+  const moments = reviewMoments([left], { 10: c(20), 4: c(35), 6: c(49), 8: c(44) });
+  assert.deepEqual(moments.map((m) => [m.ply, !!m.opening, !!m.mistake]), [[4, true, true], [10, false, true]]);
+  // When the opponent surprised you, your own mistake is separate.
+  const surprise: SparEvent = { kind: 'linesEnd', ply: 6, nodeId: 'x' };
+  assert.deepEqual(reviewMoments([surprise], { 6: c(20) }).map((m) => [m.ply, !!m.opening]), [[6, true], [6, false]]);
+});
+
+test('a finished game has a result from your side', () => {
+  const mate = new Chess();
+  for (const m of ['f3', 'e5', 'g4', 'Qh4#']) mate.move(m);
+  assert.deepEqual(resultOf(mate, 'w', []), { outcome: 'loss', how: 'by checkmate' });
+  assert.equal(resultOf(mate, 'b', [])!.outcome, 'win');
+  assert.equal(resultOf(new Chess(), 'w', [START_FEN]), undefined);
+  const shuffle = new Chess();
+  const fens = [shuffle.fen()];
+  for (const m of ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'Nf3', 'Nf6', 'Ng1', 'Ng8']) (shuffle.move(m), fens.push(shuffle.fen()));
+  assert.equal(resultOf(new Chess(shuffle.fen()), 'w', fens)?.how, 'by repetition');
 });

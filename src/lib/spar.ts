@@ -1,7 +1,8 @@
 import { Chess } from 'chess.js';
 import type { BookMove } from '../book/appBook';
 import type { Pool } from '../book/bookView';
-import { ROOT_ID, Repertoire, pathTo, turnOf } from './repertoire';
+import { Check, levelOf } from './mistakes';
+import { ROOT_ID, Repertoire, Side, pathTo, turnOf } from './repertoire';
 
 /**
  * Sparring: a game from the start where the opponent plays real moves from the opening book while you
@@ -209,4 +210,60 @@ function sanOf(fen: string, uci: string): string {
   } catch {
     return uci;
   }
+}
+
+// ---- After the game ----
+
+export interface SparResult {
+  outcome: 'win' | 'loss' | 'draw';
+  /** How it ended, such as "by checkmate". */
+  how: string;
+}
+
+/**
+ * The result once the game is over by the rules, from the user's side. `fens` are the positions so far,
+ * this one included, for spotting a repetition.
+ */
+export function resultOf(chess: Chess, side: Side, fens: string[]): SparResult | undefined {
+  if (chess.isCheckmate()) return { outcome: chess.turn() === side ? 'loss' : 'win', how: 'by checkmate' };
+  if (chess.isStalemate()) return { outcome: 'draw', how: 'by stalemate' };
+  const position = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+  const now = position(chess.fen());
+  if (fens.filter((f) => position(f) === now).length >= 3) return { outcome: 'draw', how: 'by repetition' };
+  if (chess.isInsufficientMaterial()) return { outcome: 'draw', how: 'not enough pieces to mate' };
+  if (chess.isDraw()) return { outcome: 'draw', how: 'by the 50-move rule' };
+  return undefined;
+}
+
+/**
+ * The user's moves (as plies, counting from 0) for Stockfish to check: those after their lines ended or
+ * were left, including the move that left them. Moves from their lines have the Mistake check.
+ */
+export function pliesToCheck(moveCount: number, side: Side, events: SparEvent[]): number[] {
+  if (events.length === 0) return [];
+  const out: number[] = [];
+  for (let ply = side === 'w' ? 0 : 1; ply < moveCount; ply += 2) if (ply >= events[0].ply) out.push(ply);
+  return out;
+}
+
+/** Something worth looking at after a game: how the opening went, a mistake, or both at once. */
+export interface Moment {
+  /** The move it is about, counting from 0. The board shows the position before it. */
+  ply: number;
+  opening?: SparEvent;
+  mistake?: Check;
+}
+
+/** The moments of a game, in order. A move that both left the lines and was a mistake is one moment. */
+export function reviewMoments(events: SparEvent[], checks: Record<number, Check>): Moment[] {
+  const moments: Moment[] = events.map((opening) => ({ ply: opening.ply, opening }));
+  for (const [key, check] of Object.entries(checks)) {
+    const level = levelOf(check);
+    if (level !== 'mistake' && level !== 'blunder') continue;
+    const ply = Number(key);
+    const left = moments.find((m) => m.ply === ply && m.opening?.kind === 'left');
+    if (left) left.mistake = check;
+    else moments.push({ ply, mistake: check });
+  }
+  return moments.sort((a, b) => a.ply - b.ply || Number(!!b.opening) - Number(!!a.opening));
 }

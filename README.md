@@ -30,6 +30,8 @@ they stick.
   drill the moves you missed. No login needed.
 - **Mistake check**: Stockfish looks through your own moves on the phone and points out the ones that
   give away too much, with a better move for each.
+- **Spar**: play a game from memory against real opening moves, then Stockfish. Afterwards, review where
+  you left your lines and what your mistakes were.
 - **PGN import and export**, with variations.
 - **Backup and restore** to a file you keep in Files, iCloud Drive, Google Drive or email.
 
