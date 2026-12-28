@@ -4,6 +4,7 @@ import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { EngineProvider } from '../engine/EngineProvider';
 import { GamesSync } from '../lib/gamesService';
+import { PracticeSync } from '../lib/practiceService';
 import { ReminderSync } from '../lib/reminderService';
 import { RepertoireStoreProvider } from '../lib/store';
 import { colors } from '../theme';
@@ -16,6 +17,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <RepertoireStoreProvider>
         <ReminderSync />
+        <PracticeSync />
         <GamesSync />
         <EngineProvider>
           <StatusBar style="light" />

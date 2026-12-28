@@ -16,6 +16,7 @@ import {
   parseBackup,
   summarize,
 } from '../lib/backup';
+import { addPractice, currentPractice } from '../lib/practiceService';
 import { Repertoire } from '../lib/repertoire';
 import { useRepertoires } from '../lib/store';
 import { colors } from '../theme';
@@ -52,7 +53,7 @@ export default function Backup() {
         Alert.alert('Sharing is not available', 'This device cannot share files.');
         return;
       }
-      const backup = createBackup(repertoires, Constants.expoConfig?.version ?? '');
+      const backup = createBackup(repertoires, Constants.expoConfig?.version ?? '', Date.now(), currentPractice());
       const file = new File(Paths.cache, backupFileName());
       file.create({ overwrite: true });
       await file.write(backupToText(backup));
@@ -108,7 +109,9 @@ export default function Backup() {
           text: 'Replace',
           style: 'destructive',
           onPress: async () => {
-            if (await apply(picked.repertoires)) Alert.alert('Restored', `${plural(picked.repertoires.length, 'repertoire')} restored.`);
+            if (!(await apply(picked.repertoires))) return;
+            addPractice(picked.practice ?? {});
+            Alert.alert('Restored', `${plural(picked.repertoires.length, 'repertoire')} restored.`);
           },
         },
       ],
@@ -119,11 +122,13 @@ export default function Backup() {
     if (!picked) return;
     const { result, added, skipped } = mergeRepertoires(repertoires, picked.repertoires);
     if (added === 0) {
+      addPractice(picked.practice ?? {});
       setPicked(null);
       Alert.alert('Nothing to add', 'Everything in this backup is already on this phone.');
       return;
     }
     if (await apply(result)) {
+      addPractice(picked.practice ?? {});
       const extra = skipped ? ` ${plural(skipped, 'repertoire')} already here unchanged.` : '';
       Alert.alert('Restored', `${plural(added, 'repertoire')} added.${extra}`);
     }

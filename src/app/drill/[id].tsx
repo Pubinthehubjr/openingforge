@@ -11,6 +11,7 @@ import { Chess } from 'chess.js';
 import { DrillLine, allLines, dueLines, linesThrough, shuffled, swapIn } from '../../lib/drill';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupKey, groupView, lineGroupName, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
+import { recordPractice } from '../../lib/practiceService';
 import { extendLine, recordDrillAnswer } from '../../lib/srs';
 import { recordTrained } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
@@ -173,6 +174,7 @@ export default function Drill() {
     if (!finished || !line) return;
     const leaf = line.path[line.path.length - 1];
     update(sideId, (r) => recordTrained(r, leaf));
+    recordPractice();
     if (slipped || helped) setWrongLines((l) => [...l, line]);
     // Only when a line is finished, not when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

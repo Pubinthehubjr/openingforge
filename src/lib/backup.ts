@@ -1,3 +1,4 @@
+import { Practice, practiceFrom } from './practice';
 import { CardState, MoveNode, ROOT_ID, Repertoire, countUserMoves, newId } from './repertoire';
 
 /**
@@ -18,6 +19,8 @@ export interface BackupFile {
   /** App version that made the backup, for troubleshooting. */
   appVersion: string;
   repertoires: Repertoire[];
+  /** Days practised. Backups made before the app counted them have none, so parseBackup works them out. */
+  practice?: Practice;
 }
 
 export interface BackupSummary {
@@ -28,8 +31,8 @@ export interface BackupSummary {
 
 export class BackupError extends Error {}
 
-export function createBackup(repertoires: Repertoire[], appVersion: string, now = Date.now()): BackupFile {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now, appVersion, repertoires };
+export function createBackup(repertoires: Repertoire[], appVersion: string, now = Date.now(), practice?: Practice): BackupFile {
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now, appVersion, repertoires, practice };
 }
 
 export function backupToText(backup: BackupFile): string {
@@ -106,12 +109,16 @@ export function parseBackup(text: string): BackupFile {
   }
   if (!Array.isArray(data.repertoires)) throw new BackupError('This backup is damaged (no repertoires).');
   const repertoires = data.repertoires.map(checkRepertoire);
+  // Not worth refusing a backup over: days that make no sense are left out.
+  const days = isObject(data.practice) ? Object.entries(data.practice) : [];
+  const practice: Practice = !isObject(data.practice) ? practiceFrom(repertoires) : Object.fromEntries(days.filter((d): d is [string, number] => /^\d{4}-\d\d-\d\d$/.test(d[0]) && isNum(d[1]) && d[1] > 0));
   return {
     format: BACKUP_FORMAT,
     version: data.version,
     createdAt: isNum(data.createdAt) ? data.createdAt : 0,
     appVersion: isStr(data.appVersion) ? data.appVersion : '',
     repertoires,
+    practice,
   };
 }
 
