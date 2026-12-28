@@ -2,6 +2,7 @@
  * Where the app downloads the opening book from. The folder holds book.json (what the book is and how
  * big) and the book file it names. Kept free of Expo imports so it can be tested on a computer.
  */
+import { BookError } from './appBook';
 
 /**
  * The published book: the "book" release of this repository on GitHub. Its book.json names the current
@@ -62,7 +63,7 @@ export function parseManifest(value: unknown): BookManifest {
   const m = value as Partial<BookManifest> | null;
   const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (!m || typeof m !== 'object' || m.format !== 'OFAPP1') throw new Error('The book description could not be read.');
-  if (m.version !== 1) throw new Error('This book needs a newer version of the app.');
+  if (m.version !== 1) throw new BookError('This book needs a newer version of the app. Update it, then try again.');
   if (typeof m.file !== 'string' || !/^[\w.-]+$/.test(m.file)) throw new Error('The book description names no valid file.');
   if (![m.bytes, m.positions, m.minGames, m.sourceGames, m.months].every(num) || !m.bytes) {
     throw new Error('The book description is incomplete.');

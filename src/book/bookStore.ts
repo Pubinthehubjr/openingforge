@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { Directory, File, FileMode, Paths, type FileHandle } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { AppBook, BookError, BookInfo } from './appBook';
+import { ServerError, downloadError } from './downloadError';
 import { BookManifest, bookBaseUrl, isDifferentBook, parseManifest } from './source';
 
 /**
@@ -48,7 +49,11 @@ function set(next: BookState) {
 
 const baseUrl = () =>
   bookBaseUrl(__DEV__ && process.env.EXPO_PUBLIC_BOOK_FROM_DEV_SERVER === '1', Constants.expoConfig?.hostUri);
-const message = (e: unknown) => String((e as Error)?.message ?? e);
+/** The message to show for a failure. The details go to the log. */
+function message(e: unknown): string {
+  console.warn('Opening book:', e);
+  return downloadError(e);
+}
 
 /** Opens a book file for lookups. The handle stays open while the book is in use. */
 function open(file: File): { book: AppBook; handle: FileHandle } {
@@ -81,10 +86,10 @@ async function fetchManifest(): Promise<void> {
   if (!base) return set({ kind: 'none', available: false });
   try {
     const res = await fetch(`${base}book.json`, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`The server answered ${res.status}.`);
+    if (!res.ok) throw new ServerError(res.status);
     set({ kind: 'none', available: true, manifest: parseManifest(await res.json()) });
   } catch (e) {
-    set({ kind: 'none', available: true, error: `Could not reach the book server. ${message(e)}` });
+    set({ kind: 'none', available: true, error: message(e) });
   }
 }
 
@@ -165,7 +170,7 @@ async function fetchBook(manifest: BookManifest, base: string, progress: (writte
     const file = await task.downloadAsync();
     if (!file) throw new Error('The download was stopped.');
     const got = partFile();
-    if (got.size !== manifest.bytes) throw new BookError(`The download is incomplete (${got.size} of ${manifest.bytes} bytes).`);
+    if (got.size !== manifest.bytes) throw new BookError('The download was cut short. Try again.');
     // Check the file is a complete, readable book before it replaces anything.
     open(got).handle.close();
     close();
@@ -192,7 +197,7 @@ export async function downloadBook(): Promise<void> {
     set({ kind: 'ready', info: book!.info, bytes: bookFile().size });
   } catch (e) {
     const stopped = cancelled();
-    set({ kind: 'none', available: true, manifest, error: stopped ? undefined : `The download failed. ${message(e)}` });
+    set({ kind: 'none', available: true, manifest, error: stopped ? undefined : message(e) });
   } finally {
     abort = null;
   }
@@ -217,9 +222,9 @@ export async function updateBook(): Promise<void> {
       try { ({ book, handle } = open(bookFile())); } catch { /* fall through to "none" below */ }
     }
     if (book) {
-      set({ ...current, info: book.info, updating: undefined, updateError: stopped ? undefined : `The update failed. ${message(e)}` });
+      set({ ...current, info: book.info, updating: undefined, updateError: stopped ? undefined : message(e) });
     } else {
-      set({ kind: 'none', available: true, manifest, error: `The update failed. ${message(e)}` });
+      set({ kind: 'none', available: true, manifest, error: message(e) });
     }
   } finally {
     abort = null;
