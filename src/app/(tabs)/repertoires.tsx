@@ -8,6 +8,8 @@ import { SwipeToRemove } from '../../components/SwipeToRemove';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { RecommendedOpenings } from '../../components/RecommendedOpenings';
 import { Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
+import { coverageLabel } from '../../book/coverage';
+import { useCoverage } from '../../book/useCoverage';
 import { useGaps } from '../../book/useGaps';
 import { OpeningGroup, SIDE_IDS, SIDE_NAMES, deleteGroup, openingFen, openingGroups } from '../../lib/groups';
 import { Repertoire, START_FEN, Side, countUserMoves } from '../../lib/repertoire';
@@ -163,6 +165,7 @@ function ShowAllCard({ groups }: { groups: OpeningGroup[] }) {
 function GroupCard({ item, side }: { item: OpeningGroup; side?: Repertoire }) {
   const rep = item.view;
   const gaps = useGaps(side, item.group);
+  const cover = useCoverage(side, item.group);
   const href = encodeURIComponent(item.key);
   const lines = item.group.leaves.length;
   const total = countUserMoves(rep);
@@ -184,6 +187,11 @@ function GroupCard({ item, side }: { item: OpeningGroup; side?: Repertoire }) {
         <Text style={[styles.next, due > 0 && { color: colors.accent, fontWeight: '600' }]}>
           {due > 0 ? `${due} of ${lines} ${lines === 1 ? 'line' : 'lines'} due` : nextDueLabel(rep)}
         </Text>
+        {cover ? (
+          <Text style={type.callout}>
+            Coverage to move {cover.to}: <Text style={styles.cover}>{coverageLabel(cover)}</Text>
+          </Text>
+        ) : null}
         <View style={{ marginTop: space.xs }}>
           <ProgressBar value={total === 0 ? 0 : learned / total} color={colors.good} />
         </View>
@@ -242,6 +250,7 @@ const styles = StyleSheet.create({
   preview: { width: PREVIEW, height: PREVIEW, borderRadius: radius.sm, overflow: 'hidden' },
   body: { flex: 1, gap: 3, justifyContent: 'center' },
   next: { color: colors.faint, fontSize: 13 },
+  cover: { color: colors.text, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   action: { flex: 1, alignItems: 'center', backgroundColor: colors.cardAlt, paddingVertical: 7, borderRadius: radius.pill },
   actionText: { color: colors.text, fontWeight: '700', fontSize: 13 },
