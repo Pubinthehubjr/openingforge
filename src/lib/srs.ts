@@ -11,6 +11,7 @@ export function review(card: CardState, correct: boolean, now = Date.now()): Car
       reps: 0,
       interval: 0,
       lapses: card.lapses + 1,
+      rights: 0,
       ease: Math.max(1.3, card.ease - 0.2),
       due: now + 10 * MINUTE,
       lastReviewed: now,
@@ -74,11 +75,16 @@ export function extendLine(
   return line;
 }
 
-/** Records the result of a drill move. Correct answers only advance cards that were due. */
+/**
+ * Records the result of a drill move. Correct answers only advance cards that were due. For a move missed
+ * before, every right answer counts towards getting it off the trouble spots (see trouble.ts).
+ */
 export function recordDrillAnswer(rep: Repertoire, nodeId: string, correct: boolean, now = Date.now()): Repertoire {
   const card = rep.cards[nodeId] ?? newCard(now);
-  if (correct && !isDue(card, now)) return rep;
-  return { ...rep, cards: { ...rep.cards, [nodeId]: review(card, correct, now) } };
+  if (correct && !isDue(card, now) && card.lapses === 0) return rep;
+  const next = correct && !isDue(card, now) ? card : review(card, correct, now);
+  const rights = correct ? (card.rights ?? card.reps) + 1 : 0;
+  return { ...rep, cards: { ...rep.cards, [nodeId]: { ...next, rights } } };
 }
 
 export function nextDueLabel(rep: Repertoire, now = Date.now()): string {

@@ -8,6 +8,8 @@ export interface DrillLine {
   path: string[];
   /** Moves before this one are played for the user, to reach the position being drilled. */
   from: number;
+  /** Moves already on the board when the line begins, if not from the start of the game. */
+  start?: number;
 }
 
 export function shuffled<T>(list: readonly T[], rand: () => number = Math.random): T[] {

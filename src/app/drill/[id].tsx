@@ -14,6 +14,7 @@ import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire'
 import { recordPractice } from '../../lib/practiceService';
 import { playSound } from '../../lib/sounds';
 import { extendLine, recordDrillAnswer } from '../../lib/srs';
+import { troubleLines } from '../../lib/trouble';
 import { recordTrained } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
@@ -32,9 +33,10 @@ export default function Drill() {
   // "w" drills every White line, "w:Italian Game" only that opening's lines, and "due" the lines due, of
   // either colour, as Home does.
   const dueOnly = id === 'due';
+  const trouble = id === 'trouble'; // only the moves that keep going wrong
   const key = parseKey(id ?? '');
   const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
-  const title = dueOnly ? 'lines due' : !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
+  const title = trouble ? 'trouble spots' : dueOnly ? 'lines due' : !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
@@ -54,8 +56,8 @@ export default function Drill() {
   const [skippedLast, setSkippedLast] = useState(false);
   const [engineOn, setEngineOn] = useState(false);
 
-  const resetLine = useCallback(() => {
-    setPos(0);
+  const resetLine = useCallback((next?: DrillLine) => {
+    setPos(next?.start ?? 0);
     setFeedback({ kind: 'idle' });
     setSlipped(false);
     setHelped(false);
@@ -68,11 +70,12 @@ export default function Drill() {
   const startRound = useCallback(
     (round: DrillLine[], about = '') => {
       setNote(about);
-      setLines(shuffled(round));
+      const order = shuffled(round);
+      setLines(order);
       setIndex(0);
       setWrongLines([]);
       setSkippedLast(false);
-      resetLine();
+      resetLine(order[0]);
     },
     [resetLine],
   );
@@ -85,7 +88,8 @@ export default function Drill() {
     if (!loaded || started.current) return;
     started.current = true;
     let all: DrillLine[] = [];
-    if (dueOnly) all = (['w', 'b'] as const).flatMap((s) => dueLines(get(SIDE_IDS[s])!));
+    if (trouble) all = troubleLines((['w', 'b'] as const).map((s) => get(SIDE_IDS[s])!));
+    else if (dueOnly) all = (['w', 'b'] as const).flatMap((s) => dueLines(get(SIDE_IDS[s])!));
     else if (key) {
       const whole = get(SIDE_IDS[key.side])!;
       const group = key.name ? findGroup(whole, key.name) : undefined;
@@ -94,7 +98,7 @@ export default function Drill() {
     }
     setEveryLine(all);
     startRound(all, about);
-  }, [loaded, dueOnly, key, focus, about, get, startRound]);
+  }, [loaded, dueOnly, trouble, key, focus, about, get, startRound]);
 
   const line = lines?.[index];
   const sideId = SIDE_IDS[line?.side ?? 'w'];
@@ -185,7 +189,7 @@ export default function Drill() {
 
   const nextLine = () => {
     setIndex((i) => i + 1);
-    resetLine();
+    resetLine(lines?.[index + 1]);
   };
   /** A skipped line was not solved, so it comes back with the ones that went wrong. */
   const skip = () => {
@@ -225,9 +229,11 @@ export default function Drill() {
       ? 'Solved with hint'
       : 'Solved'
     : skippedLast
-      ? 'Line skipped'
+      ? trouble ? 'Move skipped' : 'Line skipped'
       : pos < autoUntil
-        ? 'Playing up to where you left your line…'
+        ? trouble
+          ? 'Playing up to your move…'
+          : 'Playing up to where you left your line…'
         : !userToMove
           ? 'Opponent is moving…'
           : feedback.kind === 'wrong'
@@ -238,6 +244,8 @@ export default function Drill() {
                 ? 'Correct! Your move.'
                 : 'Your move.';
   const solved = lines.length - wrongLines.length;
+  // Trouble spots are single moves rather than lines.
+  const [one, many] = trouble ? ['move', 'moves'] : ['line', 'lines'];
   // The opening to add to: this drill's, or none if its lines are from several.
   const openings = over
     ? [...new Set(everyLine.map((l) => groupKey(l.side, lineGroupName(get(SIDE_IDS[l.side])!, l.path[l.path.length - 1]))))]
@@ -291,14 +299,14 @@ export default function Drill() {
             <Text style={type.title}>Drill complete</Text>
             <Text style={type.callout}>
               {wrongLines.length === 0
-                ? `You solved ${lines.length === 1 ? 'the line' : `all ${lines.length} lines`} with no mistakes or hints.`
-                : `You solved ${solved} of ${lines.length} ${lines.length === 1 ? 'line' : 'lines'} with no mistakes or hints.`}
+                ? `You solved ${lines.length === 1 ? `the ${one}` : `all ${lines.length} ${many}`} with no mistakes or hints.`
+                : `You solved ${solved} of ${lines.length} ${lines.length === 1 ? one : many} with no mistakes or hints.`}
             </Text>
             {wrongLines.length > 0 ? (
-              <Button title={`Drill lines with mistakes (${wrongLines.length})`} onPress={() => startRound(wrongLines, 'Lines with mistakes')} />
+              <Button title={`Drill ${many} with mistakes (${wrongLines.length})`} onPress={() => startRound(wrongLines, trouble ? 'Moves with mistakes' : 'Lines with mistakes')} />
             ) : null}
             <Button
-              title="Drill all lines"
+              title={trouble ? 'Drill them again' : 'Drill all lines'}
               kind={wrongLines.length > 0 ? 'secondary' : 'primary'}
               onPress={() => startRound(everyLine, about)}
             />
@@ -311,12 +319,12 @@ export default function Drill() {
             />
           </Card>
         ) : finished ? (
-          <Button title="Next line" onPress={nextLine} style={styles.section} />
+          <Button title={`Next ${one}`} onPress={nextLine} style={styles.section} />
         ) : userToMove ? (
           <View style={[styles.section, styles.row]}>
             <Button title="Hint" kind="secondary" disabled={help !== null} onPress={() => giveHelp('hint')} style={styles.help} />
             <Button title="Show answer" kind="secondary" disabled={help === 'answer'} onPress={() => giveHelp('answer')} style={styles.help} />
-            <Button title="Skip line" kind="secondary" onPress={skip} style={styles.help} />
+            <Button title={`Skip ${one}`} kind="secondary" onPress={skip} style={styles.help} />
           </View>
         ) : null}
 

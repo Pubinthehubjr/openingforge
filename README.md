@@ -41,6 +41,8 @@ they stick.
 - **Board colours and sounds**, both our own. The sounds are made by `scripts/sounds/build.mjs`.
 - **Coverage**: each opening says in how many games you would have your first five moves ready, going by
   how often people play each reply.
+- **Trouble spots**: a short drill of the moves you keep missing, until you have each right three times in a
+  row.
 - **PGN import and export**, with variations.
 - **Backup and restore** to a file you keep in Files, iCloud Drive, Google Drive or email.
 

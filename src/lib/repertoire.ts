@@ -28,6 +28,8 @@ export interface CardState {
   ease: number;
   reps: number;
   lapses: number;
+  /** For a move missed before: right answers in a row since, whether or not it was due. */
+  rights?: number;
   lastReviewed?: number;
 }
 

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { withBook } from '../../components/BookGate';
 import { StreakCard } from '../../components/StreakCard';
+import { TroubleCard } from '../../components/TroubleCard';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { formatOneIn } from '../../book/bookView';
@@ -89,6 +90,8 @@ function Home() {
         )}
 
         {loaded && summary.total > 0 ? <StreakCard /> : null}
+
+        {loaded ? <TroubleCard /> : null}
 
         {loaded && summary.total > 0 ? <NextGap white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
 

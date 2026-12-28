@@ -38,6 +38,7 @@ export const icons = {
   palette: { ios: 'paintpalette.fill', android: 'palette' },
   sound: { ios: 'speaker.wave.2.fill', android: 'volume_up' },
   feedback: { ios: 'bubble.left.fill', android: 'chat' },
+  trouble: { ios: 'target', android: 'track_changes' },
   mistakes: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
 } satisfies Record<string, IconName>;
 
