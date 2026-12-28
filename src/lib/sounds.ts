@@ -6,6 +6,7 @@ import { preferences } from './preferences';
 const SOURCES = {
   move: require('../../assets/sounds/move.wav'),
   capture: require('../../assets/sounds/capture.wav'),
+  castle: require('../../assets/sounds/castle.wav'),
   check: require('../../assets/sounds/check.wav'),
   wrong: require('../../assets/sounds/wrong.wav'),
   done: require('../../assets/sounds/done.wav'),

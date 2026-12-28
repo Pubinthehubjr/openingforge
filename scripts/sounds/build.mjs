@@ -1,4 +1,4 @@
-// Makes the app's sounds in assets/sounds from scratch: short knocks and notes built from sine waves and
+// Makes the app's sounds in assets/sounds from scratch: soft clicks built from sine waves and smoothed
 // noise. Nothing is recorded or copied, so they are ours, under the app's own licence.
 //
 //   node scripts/sounds/build.mjs
@@ -13,35 +13,31 @@ const RATE = 44100;
 let seed = 7;
 const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
 
-/** A knock on wood: a few low tones that die away fast, and a softened click at the start. */
-function knock(at, pitch, loud) {
-  let soft = 0;
+/**
+ * A soft click: a short tone and a touch of noise, both without the bright, harsh top end. `pitch` is how
+ * high it sounds, `fade` how quickly it is gone.
+ */
+function click(at, pitch, loud, fade = 90) {
+  let a = 0;
+  let b = 0;
   return (t) => {
     const s = t - at;
     if (s < 0) return 0;
-    soft += (noise() - soft) * 0.25;
-    const body = [[1, 1, 38], [2.7, 0.45, 60], [4.9, 0.2, 95]].reduce(
-      (sum, [k, level, fade]) => sum + level * Math.sin(2 * Math.PI * pitch * k * s) * Math.exp(-fade * s),
-      0,
-    );
-    return loud * Math.min(1, s / 0.001) * (body * 0.6 + soft * Math.exp(-220 * s));
+    // Smoothed twice, which leaves only the dull part of the noise.
+    a += (noise() - a) * 0.12;
+    b += (a - b) * 0.12;
+    const tone = Math.sin(2 * Math.PI * pitch * s) + 0.3 * Math.sin(2 * Math.PI * pitch * 1.6 * s) * Math.exp(-fade * s);
+    return loud * Math.min(1, s / 0.002) * (tone * Math.exp(-fade * s) + 1.5 * b * Math.exp(-2.5 * fade * s));
   };
 }
 
-/** A soft bell-like note. */
-const note = (at, pitch, loud, fade) => (t) => {
-  const s = t - at;
-  if (s < 0) return 0;
-  const wave = Math.sin(2 * Math.PI * pitch * s) + 0.25 * Math.sin(4 * Math.PI * pitch * s) * Math.exp(-fade * s);
-  return loud * Math.min(1, s / 0.004) * wave * Math.exp(-fade * s);
-};
-
 const SOUNDS = {
-  move: [0.16, [knock(0, 210, 0.75)]],
-  capture: [0.22, [knock(0, 300, 0.7), knock(0.045, 185, 0.85)]],
-  check: [0.34, [knock(0, 230, 0.6), note(0.03, 880, 0.22, 14)]],
-  wrong: [0.32, [note(0, 185, 0.4, 13), note(0.09, 139, 0.45, 13)]],
-  done: [0.7, [note(0, 523.25, 0.24, 8), note(0.1, 659.25, 0.24, 8), note(0.2, 783.99, 0.28, 7)]],
+  move: [0.09, [click(0, 520, 0.26)]],
+  capture: [0.11, [click(0, 390, 0.36, 75)]],
+  castle: [0.2, [click(0, 520, 0.24), click(0.1, 520, 0.26)]],
+  check: [0.11, [click(0, 700, 0.27, 75)]],
+  wrong: [0.16, [click(0, 210, 0.36, 45)]],
+  done: [0.24, [click(0, 520, 0.2), click(0.11, 690, 0.22, 60)]],
 };
 
 for (const [name, [seconds, parts]] of Object.entries(SOUNDS)) {

@@ -16,9 +16,10 @@ function soundOf(line: string, fen?: string) {
   return moveSound(before, chess.fen(), move);
 }
 
-test('moves, captures and checks sound different', () => {
+test('moves, captures, castling and checks sound different', () => {
   assert.equal(soundOf('e4'), 'move');
-  assert.equal(soundOf('e4 e5 Nf3 Nc6 Bc4 Bc5 O-O'), 'move');
+  assert.equal(soundOf('e4 e5 Nf3 Nc6 Bc4 Bc5 O-O'), 'castle');
+  assert.equal(soundOf('d4 d5 Nc3 Nc6 Bf4 Bf5 Qd2 Qd7 O-O-O'), 'castle');
   assert.equal(soundOf('e4 d5 exd5'), 'capture');
   assert.equal(soundOf('e4 a6 e5 d5 exd6'), 'capture');
   assert.equal(soundOf('e4 f5 Qh5+'), 'check');

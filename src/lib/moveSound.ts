@@ -1,6 +1,6 @@
 import { Chess, Square } from 'chess.js';
 
-export type MoveSound = 'move' | 'capture' | 'check';
+export type MoveSound = 'move' | 'capture' | 'castle' | 'check';
 
 /**
  * The sound for a board going from one position to the next, or null if that is not `move` being played:
@@ -18,5 +18,5 @@ export function moveSound(before: string, after: string, move?: { from: string; 
     return null;
   }
   if (chess.fen().split(' ')[0] !== after.split(' ')[0]) return null;
-  return chess.inCheck() ? 'check' : played.captured ? 'capture' : 'move';
+  return chess.inCheck() ? 'check' : played.captured ? 'capture' : /[kq]/.test(played.flags) ? 'castle' : 'move';
 }
