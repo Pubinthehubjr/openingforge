@@ -40,6 +40,7 @@ export default function RootLayout() {
             <Stack.Screen name="games" options={{ title: 'Your games' }} />
             <Stack.Screen name="backup" options={{ title: 'Backup and restore' }} />
             <Stack.Screen name="board-colours" options={{ title: 'Board colours' }} />
+            <Stack.Screen name="feedback" options={{ title: 'Send feedback' }} />
             <Stack.Screen name="book" options={{ title: 'Opening book' }} />
             <Stack.Screen name="licenses" options={{ title: 'About and licences' }} />
           </Stack>

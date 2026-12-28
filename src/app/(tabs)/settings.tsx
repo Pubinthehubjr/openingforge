@@ -79,6 +79,7 @@ export default function Settings() {
 
         <SectionLabel>About</SectionLabel>
         <ListGroup>
+          <ListRow icon={icons.feedback} iconColor="#4CAF7A" title="Send feedback" onPress={() => router.push('/feedback')} />
           {/* Keep this row: the GPL requires the licence notices and the link to the source code to stay easy to find. Never put it behind a paywall. */}
           <ListRow icon={icons.info} iconColor="#6B7280" title="About and licences" detail={VERSION} onPress={() => router.push('/licenses')} last />
         </ListGroup>

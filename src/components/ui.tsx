@@ -37,6 +37,7 @@ export const icons = {
   streak: { ios: 'flame.fill', android: 'local_fire_department' },
   palette: { ios: 'paintpalette.fill', android: 'palette' },
   sound: { ios: 'speaker.wave.2.fill', android: 'volume_up' },
+  feedback: { ios: 'bubble.left.fill', android: 'chat' },
   mistakes: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
 } satisfies Record<string, IconName>;
 
