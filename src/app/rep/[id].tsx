@@ -295,7 +295,7 @@ export default function RepertoireEditor() {
         ) : (
           <>
             {bookReady && line.cursor > 0 ? (
-              <Button title="Autocomplete" kind="secondary" icon={icons.complete} style={styles.section} onPress={() => setCompleting(true)} />
+              <Button title="Autocomplete from this position" kind="secondary" icon={icons.complete} style={styles.section} onPress={() => setCompleting(true)} />
             ) : null}
             <View style={styles.section}>
               <BookPanel path={bookPath} userSide={rep.side} known={known} onPlay={playUci} />
