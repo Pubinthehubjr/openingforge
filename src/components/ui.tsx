@@ -33,6 +33,7 @@ export const icons = {
   bell: { ios: 'bell.fill', android: 'notifications' },
   clock: { ios: 'clock.fill', android: 'schedule' },
   games: { ios: 'magnifyingglass', android: 'search' },
+  complete: { ios: 'wand.and.stars', android: 'auto_awesome' },
   mistakes: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
 } satisfies Record<string, IconName>;
 

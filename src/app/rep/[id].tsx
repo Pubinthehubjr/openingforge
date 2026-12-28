@@ -14,10 +14,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PathStep } from '../../book/bookView';
+import { addCompleted } from '../../book/autocomplete';
+import { useBookState } from '../../book/bookStore';
+import { AutocompleteCard } from '../../components/AutocompleteCard';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { BookPanel } from '../../components/BookPanel';
 import { LockableScrollView } from '../../components/ScrollLock';
-import { Icon, IconName, icons } from '../../components/ui';
+import { Button, Icon, IconName, icons } from '../../components/ui';
 import { EvalBar } from '../../components/EvalBar';
 import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
@@ -70,6 +73,10 @@ export default function RepertoireEditor() {
   const boardSize = Math.min(width - EVAL_BAR, 520);
 
   const [line, setLine] = useState<EditorLine>(EMPTY_LINE);
+  // While Autocomplete works, the board shows the line being looked over instead of the one being edited.
+  const [completing, setCompleting] = useState(false);
+  const [preview, setPreview] = useState<EditorLine | null>(null);
+  const bookReady = useBookState().kind === 'ready';
   const [flipped, setFlipped] = useState(false);
   const [engineOn, setEngineOn] = useState(true);
   const [score, setScore] = useState<{ cp?: number; mate?: number } | null>(null);
@@ -88,7 +95,10 @@ export default function RepertoireEditor() {
     } else if (group) setLine(lineToNode(rep, groupStart(rep, group)));
   }, [loaded, rep, group, at, playAt]);
 
-  const fen = fenAt(line);
+  const shown = preview ?? line;
+  const setShown = preview ? setPreview : setLine;
+  const step = (fn: (l: EditorLine) => EditorLine) => setShown((l: EditorLine | null) => (l ? fn(l) : l) as EditorLine);
+  const fen = fenAt(shown);
   const savedId = savedIdAt(line);
   const node = savedId ? rep?.nodes[savedId] : undefined;
   const unsaved = unsavedCount(line);
@@ -162,7 +172,7 @@ export default function RepertoireEditor() {
   });
 
   // The opening of the line on the board, named as you play.
-  const opening = useMemo(() => lineOpening(line.entries.slice(0, line.cursor).map((e) => e.fen)), [line]);
+  const opening = useMemo(() => lineOpening(shown.entries.slice(0, shown.cursor).map((e) => e.fen)), [shown]);
   const card = key ? cardOfLine(line.entries.slice(0, line.cursor).map((e) => e.fen), key.side) : undefined;
   // The move list shows this opening's lines, plus the line being edited.
   const treeRep = useMemo(() => {
@@ -171,7 +181,7 @@ export default function RepertoireEditor() {
     return groupViewWith(rep, group, onLine);
   }, [rep, group, line]);
 
-  const current = line.cursor > 0 ? line.entries[line.cursor - 1] : null;
+  const current = shown.cursor > 0 ? shown.entries[shown.cursor - 1] : null;
   const lastMove = useMemo(() => (current ? uciToMove(current.uci) : null), [current]);
   // The line from the start to the board position, for the opening book.
   const bookPath = useMemo((): PathStep[] => {
@@ -191,7 +201,11 @@ export default function RepertoireEditor() {
   const orientation = flipped ? (rep.side === 'w' ? 'b' : 'w') : rep.side;
   const parentId = node?.parentId ?? null;
   const goTo = (id: string) => guardUnsaved(unsaved, (r) => lineToNode(r, id));
-  const back = () => setLine((l) => ({ ...l, cursor: Math.max(0, l.cursor - 1) }));
+  const back = () => step((l) => ({ ...l, cursor: Math.max(0, l.cursor - 1) }));
+  const stopCompleting = () => {
+    setCompleting(false);
+    setPreview(null);
+  };
 
   const removeCurrent = () => {
     if (!node || !parentId) return;
@@ -227,26 +241,26 @@ export default function RepertoireEditor() {
           headerRight: () => (
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: unsaved === 0 }}
-              disabled={unsaved === 0}
+              accessibilityState={{ disabled: unsaved === 0 || completing }}
+              disabled={unsaved === 0 || completing}
               onPress={save}
               hitSlop={8}
             >
-              <Text style={[styles.save, unsaved === 0 && { color: colors.faint }]}>Save</Text>
+              <Text style={[styles.save, (unsaved === 0 || completing) && { color: colors.faint }]}>Save</Text>
             </Pressable>
           ),
         }}
       />
       <LockableScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-          <EvalBar score={engineOn ? score : null} width={EVAL_BAR} height={boardSize} orientation={orientation} />
+          <EvalBar score={engineOn && !completing ? score : null} width={EVAL_BAR} height={boardSize} orientation={orientation} />
           <Board
             fen={fen}
             size={boardSize}
             orientation={orientation}
-            onMove={play}
+            onMove={completing ? undefined : play}
             lastMove={lastMove}
-            arrows={arrows}
+            arrows={completing ? undefined : arrows}
           />
         </View>
 
@@ -255,90 +269,113 @@ export default function RepertoireEditor() {
         </Text>
 
         <View style={styles.controls}>
-          <Ctrl icon={icons.first} label="Start of the line" onPress={() => setLine((l) => ({ ...l, cursor: 0 }))} disabled={line.cursor === 0} />
-          <Ctrl icon={icons.back} label="Back one move" onPress={back} disabled={line.cursor === 0} />
-          <Ctrl icon={icons.chevron} label="Forward one move" onPress={() => setLine((l) => forward(rep, l))} disabled={!canGoForward(rep, line)} />
-          <Ctrl icon={icons.last} label="End of the line" onPress={() => setLine((l) => toEnd(rep, l))} disabled={!canGoForward(rep, line)} />
+          <Ctrl icon={icons.first} label="Start of the line" onPress={() => step((l) => ({ ...l, cursor: 0 }))} disabled={shown.cursor === 0} />
+          <Ctrl icon={icons.back} label="Back one move" onPress={back} disabled={shown.cursor === 0} />
+          <Ctrl icon={icons.chevron} label="Forward one move" onPress={() => step((l) => forward(rep, l))} disabled={!canGoForward(rep, shown)} />
+          <Ctrl icon={icons.last} label="End of the line" onPress={() => step((l) => toEnd(rep, l))} disabled={!canGoForward(rep, shown)} />
           <Ctrl icon={icons.flip} label="Flip the board" onPress={() => setFlipped((f) => !f)} />
         </View>
 
-        <View style={styles.section}>
-          <BookPanel path={bookPath} userSide={rep.side} known={known} onPlay={playUci} />
-        </View>
-
-        <View style={styles.section}>
-          <EnginePanel
-            fen={fen}
-            enabled={engineOn}
-            onToggle={() => setEngineOn((v) => !v)}
-            onAnalysis={onAnalysis}
-            hideBar
-            onPlayLine={playUci}
-          />
-        </View>
-
-        {unsaved > 0 ? (
-          <View style={[styles.section, styles.saveBar]}>
-            <Text style={styles.saveText}>
-              {unsaved} unsaved {unsaved === 1 ? 'move' : 'moves'} · tap Save at the top to keep {unsaved === 1 ? 'it' : 'them'}
-            </Text>
-            <Small label="Discard" onPress={() => setLine((l) => discardUnsaved(l))} />
-          </View>
-        ) : null}
-
-        {node && parentId ? (
-          <View style={[styles.section, styles.row]}>
-            <Text style={[styles.muted, { flex: 1 }]}>
-              {yourMove ? 'Your move' : "Opponent's move"}: <Text style={styles.strong}>{node.san}</Text>
-            </Text>
-            {!isMain ? <Small label="Make main line" onPress={() => update(rep.id, (r) => promoteNode(r, node.id))} /> : null}
-            <Small
-              label={node.comment ? 'Edit note' : 'Add note'}
-              onPress={() => {
-                setDraft(node.comment ?? '');
-                setDialog('comment');
+        {completing ? (
+          <View style={styles.section}>
+            <AutocompleteCard
+              rep={rep}
+              start={line.entries.slice(0, line.cursor)}
+              onPreview={(l) => setPreview({ entries: l.entries, cursor: l.entries.length })}
+              onCancel={stopCompleting}
+              onAdd={(chosen) => {
+                const res = addCompleted(rep, line, chosen);
+                update(rep.id, () => res.rep);
+                setLine(res.line);
+                stopCompleting();
+                Alert.alert(`${chosen.length} ${chosen.length === 1 ? 'line' : 'lines'} added`, 'Ready to train.');
               }}
             />
-            <Small label="Delete" danger onPress={removeCurrent} />
           </View>
-        ) : null}
-        {userAlternatives ? (
-          <Text style={[styles.section, styles.warn]}>
-            You have {node.children.length} different moves of your own here. Drills accept any of them.
-          </Text>
-        ) : null}
+        ) : (
+          <>
+            {bookReady && line.cursor > 0 ? (
+              <Button title="Autocomplete" kind="secondary" icon={icons.complete} style={styles.section} onPress={() => setCompleting(true)} />
+            ) : null}
+            <View style={styles.section}>
+              <BookPanel path={bookPath} userSide={rep.side} known={known} onPlay={playUci} />
+            </View>
 
-        <View style={[styles.section, styles.card]}>
-          <MoveTree rep={treeRep} currentId={savedId ?? ''} onSelect={goTo} />
-          {firstUnsaved !== -1 ? (
-            <Text style={styles.unsavedLine}>
-              Unsaved:{' '}
-              {line.entries.slice(firstUnsaved).map((e, i) => {
-                const ply = firstUnsaved + i + 1;
-                return (
-                  <Text
-                    key={ply}
-                    onPress={() => setLine((l) => ({ ...l, cursor: ply }))}
-                    style={ply === line.cursor ? styles.unsavedActive : undefined}
-                  >
-                    {moveLabel(ply, e.san, i === 0)}{' '}
-                  </Text>
-                );
-              })}
-            </Text>
-          ) : null}
-        </View>
+            <View style={styles.section}>
+              <EnginePanel
+                fen={fen}
+                enabled={engineOn}
+                onToggle={() => setEngineOn((v) => !v)}
+                onAnalysis={onAnalysis}
+                hideBar
+                onPlayLine={playUci}
+              />
+            </View>
 
-        <View style={[styles.section, styles.row]}>
-          <Small
-            label="Import PGN"
-            onPress={() => {
-              setDraft('');
-              setDialog('import');
-            }}
-          />
-          <Small label="Export PGN" onPress={() => Share.share({ message: exportPgn(treeRep) })} />
-        </View>
+            {unsaved > 0 ? (
+              <View style={[styles.section, styles.saveBar]}>
+                <Text style={styles.saveText}>
+                  {unsaved} unsaved {unsaved === 1 ? 'move' : 'moves'} · tap Save at the top to keep {unsaved === 1 ? 'it' : 'them'}
+                </Text>
+                <Small label="Discard" onPress={() => setLine((l) => discardUnsaved(l))} />
+              </View>
+            ) : null}
+
+            {node && parentId ? (
+              <View style={[styles.section, styles.row]}>
+                <Text style={[styles.muted, { flex: 1 }]}>
+                  {yourMove ? 'Your move' : "Opponent's move"}: <Text style={styles.strong}>{node.san}</Text>
+                </Text>
+                {!isMain ? <Small label="Make main line" onPress={() => update(rep.id, (r) => promoteNode(r, node.id))} /> : null}
+                <Small
+                  label={node.comment ? 'Edit note' : 'Add note'}
+                  onPress={() => {
+                    setDraft(node.comment ?? '');
+                    setDialog('comment');
+                  }}
+                />
+                <Small label="Delete" danger onPress={removeCurrent} />
+              </View>
+            ) : null}
+            {userAlternatives ? (
+              <Text style={[styles.section, styles.warn]}>
+                You have {node.children.length} different moves of your own here. Drills accept any of them.
+              </Text>
+            ) : null}
+
+            <View style={[styles.section, styles.card]}>
+              <MoveTree rep={treeRep} currentId={savedId ?? ''} onSelect={goTo} />
+              {firstUnsaved !== -1 ? (
+                <Text style={styles.unsavedLine}>
+                  Unsaved:{' '}
+                  {line.entries.slice(firstUnsaved).map((e, i) => {
+                    const ply = firstUnsaved + i + 1;
+                    return (
+                      <Text
+                        key={ply}
+                        onPress={() => setLine((l) => ({ ...l, cursor: ply }))}
+                        style={ply === line.cursor ? styles.unsavedActive : undefined}
+                      >
+                        {moveLabel(ply, e.san, i === 0)}{' '}
+                      </Text>
+                    );
+                  })}
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={[styles.section, styles.row]}>
+              <Small
+                label="Import PGN"
+                onPress={() => {
+                  setDraft('');
+                  setDialog('import');
+                }}
+              />
+              <Small label="Export PGN" onPress={() => Share.share({ message: exportPgn(treeRep) })} />
+            </View>
+          </>
+        )}
       </LockableScrollView>
 
       <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
