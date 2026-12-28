@@ -3,6 +3,8 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Line, Marker, Path, SvgXml } from 'react-native-svg';
 import { MoveInput, Side } from '../lib/repertoire';
+import type { BoardTheme } from '../lib/boardThemes';
+import { useBoardTheme } from '../lib/preferences';
 import { colors } from '../theme';
 import { squareAt, squareFromPoint } from '../lib/boardGeometry';
 import { PIECE_SVGS } from './pieceSvgs';
@@ -30,6 +32,8 @@ interface Props {
   marks?: Record<string, string>;
   /** Show the a-h and 1-8 labels. Turn off for small previews. */
   coordinates?: boolean;
+  /** Board colours to show instead of the chosen ones. */
+  theme?: BoardTheme;
   /** Slides the piece of each new `lastMove` to its square over this many ms. A dragged piece is already there. */
   slideMs?: number;
 }
@@ -53,7 +57,9 @@ function slides(after: Chess, { from, to }: { from: string; to: string }): { fro
 /** How far a finger moves (in squares) before a touch counts as a drag rather than a tap. */
 const DRAG_START = 0.15;
 
-function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, marks, coordinates = true, slideMs }: Props) {
+function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, marks, coordinates = true, theme, slideMs }: Props) {
+  const chosen = useBoardTheme();
+  const { light: lightSquare, dark: darkSquare } = theme ?? chosen;
   const cell = size / 8;
   const chess = useMemo(() => new Chess(fen), [fen]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -196,7 +202,7 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
             top: row * cell,
             width: cell,
             height: cell,
-            backgroundColor: light ? colors.lightSquare : colors.darkSquare,
+            backgroundColor: light ? lightSquare : darkSquare,
           }}
         >
           {tint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} /> : null}
@@ -224,12 +230,12 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
             />
           ) : null}
           {coordinates && col === 0 ? (
-            <Text style={[styles.coord, { top: 1, left: 2, color: light ? colors.darkSquare : colors.lightSquare }]}>
+            <Text style={[styles.coord, { top: 1, left: 2, color: light ? darkSquare : lightSquare }]}>
               {sq[1]}
             </Text>
           ) : null}
           {coordinates && row === 7 ? (
-            <Text style={[styles.coord, { bottom: 0, right: 2, color: light ? colors.darkSquare : colors.lightSquare }]}>
+            <Text style={[styles.coord, { bottom: 0, right: 2, color: light ? darkSquare : lightSquare }]}>
               {sq[0]}
             </Text>
           ) : null}

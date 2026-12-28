@@ -9,6 +9,7 @@ import { formatTime } from '../../lib/reminders';
 import { updateReminder, useReminderSettings } from '../../lib/reminderService';
 import { BookState, useBookState } from '../../book/bookStore';
 import { GetBookCard } from '../../components/BookGate';
+import { useBoardTheme } from '../../lib/preferences';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
 import { VERSION } from '../../version';
@@ -48,6 +49,8 @@ export default function Settings() {
           <>
             <Reminder />
 
+            <BoardSettings />
+
             <SectionLabel>Opening book</SectionLabel>
             <ListGroup>
               <ListRow
@@ -84,6 +87,25 @@ export default function Settings() {
         </Text>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function BoardSettings() {
+  const theme = useBoardTheme();
+  return (
+    <>
+      <SectionLabel>Board</SectionLabel>
+      <ListGroup>
+        <ListRow
+          icon={icons.palette}
+          iconColor="#D9657B"
+          title="Board colours"
+          detail={theme.name}
+          onPress={() => router.push('/board-colours')}
+          last
+        />
+      </ListGroup>
+    </>
   );
 }
 

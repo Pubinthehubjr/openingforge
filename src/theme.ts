@@ -19,9 +19,7 @@ export const colors = {
   badSoft: 'rgba(229, 83, 75, 0.16)',
   white: '#FFFFFF',
   black: '#000000',
-  // Board: slate blue, our own palette.
-  lightSquare: '#DCE3EA',
-  darkSquare: '#7F96AB',
+  // Board. The squares' colours are in src/lib/boardThemes.ts.
   selected: 'rgba(232, 163, 61, 0.55)',
   lastMove: 'rgba(232, 163, 61, 0.38)',
   target: 'rgba(14, 16, 18, 0.35)',
