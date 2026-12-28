@@ -125,7 +125,7 @@ export async function mainLines(
 }
 
 /** The user's move for a position: undefined if the book has none, null if the engine was taken away. */
-async function chooseMove(
+export async function chooseMove(
   fen: string,
   side: Repertoire['side'],
   lookup: Lookup,

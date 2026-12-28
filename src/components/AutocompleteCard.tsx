@@ -3,8 +3,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { CompletedLine, completeLines } from '../book/autocomplete';
 import { getBook } from '../book/bookStore';
 import { useEngine } from '../engine/EngineProvider';
+import { patient } from '../engine/patient';
 import type { LineEntry } from '../lib/line';
-import type { Evaluate } from '../lib/mistakes';
 import { Repertoire, moveLabel } from '../lib/repertoire';
 import { colors, radius, space, type } from '../theme';
 import { Button, Icon, icons } from './ui';
@@ -35,22 +35,11 @@ export function AutocompleteCard({ rep, start, onPreview, onAdd, onCancel }: Pro
     if (status !== 'ready') return;
     let live = true;
     let searching = true;
-    const patient: Evaluate = async (fen, opts) => {
-      for (let tries = 1; ; tries++) {
-        try {
-          return await evaluate(fen, opts);
-        } catch (e) {
-          // No answer in time, perhaps because the phone was asleep: ask again.
-          if (!live) return null;
-          if (tries === 3) throw e;
-        }
-      }
-    };
     void completeLines({
       rep: task.current.rep,
       start: task.current.start,
       lookup: (fen) => getBook()?.movesFromFen(fen),
-      evaluate: patient,
+      evaluate: patient(evaluate, () => live),
       onProgress: (n) => live && setMoves(n),
     })
       .then((found) => {

@@ -43,6 +43,7 @@ they stick.
   how often people play each reply.
 - **Trouble spots**: a short drill of the moves you keep missing, until you have each right three times in a
   row.
+- **Gaps**: common replies you have no answer to, each with a suggested move to add in one tap.
 - **PGN import and export**, with variations.
 - **Backup and restore** to a file you keep in Files, iCloud Drive, Google Drive or email.
 
