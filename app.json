@@ -29,7 +29,8 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }]
     ],
     "runtimeVersion": "exposdk:58.0.0",
     "platforms": [

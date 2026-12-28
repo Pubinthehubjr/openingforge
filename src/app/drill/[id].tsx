@@ -12,6 +12,7 @@ import { DrillLine, allLines, dueLines, linesThrough, shuffled, swapIn } from '.
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupKey, groupView, lineGroupName, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
 import { recordPractice } from '../../lib/practiceService';
+import { playSound } from '../../lib/sounds';
 import { extendLine, recordDrillAnswer } from '../../lib/srs';
 import { recordTrained } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
@@ -143,6 +144,7 @@ export default function Drill() {
       const match = current.children.find((c) => rep.nodes[c].uci === uci && isUserMove(rep, c));
       if (!match) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        void playSound('wrong');
         setFeedback({ kind: 'wrong', tried: uci });
         setSlipped(true);
         miss();
@@ -175,6 +177,7 @@ export default function Drill() {
     const leaf = line.path[line.path.length - 1];
     update(sideId, (r) => recordTrained(r, leaf));
     recordPractice();
+    void playSound('done');
     if (slipped || helped) setWrongLines((l) => [...l, line]);
     // Only when a line is finished, not when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

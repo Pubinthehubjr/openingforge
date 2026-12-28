@@ -38,7 +38,7 @@ they stick.
 - **Play**: play a game from memory against real opening moves, then Stockfish. Afterwards, review where
   you left your lines and what your mistakes were.
 - **Streak**: days in a row with a line drilled, and this week's lines against last week's.
-- **Board colours** of our own.
+- **Board colours and sounds**, both our own. The sounds are made by `scripts/sounds/build.mjs`.
 - **PGN import and export**, with variations.
 - **Backup and restore** to a file you keep in Files, iCloud Drive, Google Drive or email.
 

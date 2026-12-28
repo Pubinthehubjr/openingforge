@@ -9,7 +9,7 @@ import { formatTime } from '../../lib/reminders';
 import { updateReminder, useReminderSettings } from '../../lib/reminderService';
 import { BookState, useBookState } from '../../book/bookStore';
 import { GetBookCard } from '../../components/BookGate';
-import { useBoardTheme } from '../../lib/preferences';
+import { setPreferences, useBoardTheme, usePreferences } from '../../lib/preferences';
 import { useRepertoires } from '../../lib/store';
 import { colors, space, type } from '../../theme';
 import { VERSION } from '../../version';
@@ -91,6 +91,7 @@ export default function Settings() {
 }
 
 function BoardSettings() {
+  const { sounds } = usePreferences();
   const theme = useBoardTheme();
   return (
     <>
@@ -102,6 +103,19 @@ function BoardSettings() {
           title="Board colours"
           detail={theme.name}
           onPress={() => router.push('/board-colours')}
+        />
+        <ListRow
+          icon={icons.sound}
+          iconColor="#3A7BD5"
+          title="Sounds"
+          right={
+            <Switch
+              value={sounds}
+              onValueChange={(v) => setPreferences({ sounds: v })}
+              trackColor={{ true: colors.good, false: colors.cardAlt }}
+              accessibilityLabel="Sounds"
+            />
+          }
           last
         />
       </ListGroup>

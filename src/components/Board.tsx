@@ -4,7 +4,9 @@ import { Animated, Easing, GestureResponderEvent, Modal, Pressable, StyleSheet, 
 import Svg, { Defs, Line, Marker, Path, SvgXml } from 'react-native-svg';
 import { MoveInput, Side } from '../lib/repertoire';
 import type { BoardTheme } from '../lib/boardThemes';
+import { moveSound } from '../lib/moveSound';
 import { useBoardTheme } from '../lib/preferences';
+import { playSound } from '../lib/sounds';
 import { colors } from '../theme';
 import { squareAt, squareFromPoint } from '../lib/boardGeometry';
 import { PIECE_SVGS } from './pieceSvgs';
@@ -90,6 +92,15 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
     // Runs once per move.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide]);
+
+  const heard = useRef(fen);
+  useEffect(() => {
+    const sound = moveSound(heard.current, fen, lastMove);
+    heard.current = fen;
+    if (sound) void playSound(sound);
+    // Only when the position changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fen]);
 
   const targets = useMemo(() => {
     if (!selected) return new Set<string>();

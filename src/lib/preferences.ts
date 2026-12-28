@@ -2,15 +2,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { BoardTheme, findTheme } from './boardThemes';
 
-/** How the board looks. */
+/** How the board looks and sounds. */
 export interface Preferences {
   /** A board theme's id. */
   board: string;
+  sounds: boolean;
 }
 
 const KEY = 'openingforge:preferences:v1';
 
-let state: Preferences = { board: 'slate' };
+let state: Preferences = { board: 'slate', sounds: true };
 /** Whether the user has changed something before the stored settings arrived. */
 let touched = false;
 const listeners = new Set<() => void>();
