@@ -30,9 +30,10 @@
     "license": "CC0-1.0",
     "copyright": "Lichess.org, released into the public domain (CC0 1.0)",
     "homepage": "https://database.lichess.org",
-    "source": "Monthly rated game files from https://database.lichess.org, counted by scripts/book into the opening book the app downloads. tests/fixtures/book-sample.ofb.gz is a small book made the same way from 300,000 of those games.",
+    "source": "Monthly rated game files from https://database.lichess.org, counted by scripts/book into the opening book the app downloads. tests/fixtures/book-sample.ofb.gz is a small book made the same way from 300,000 of those games. src/data/recommended.json holds popular lines from that book, worked out by scripts/openings/recommended.mts.",
     "files": {
-      "tests/fixtures/book-sample.ofb.gz": "ff84fe3240db51d7c0661037d8d5090110b852cf8c38eb4c28fc63ab6543d0f2"
+      "tests/fixtures/book-sample.ofb.gz": "ff84fe3240db51d7c0661037d8d5090110b852cf8c38eb4c28fc63ab6543d0f2",
+      "src/data/recommended.json": "4bd9e3c55efb4fc0b79227c45facfeaf38658f9d27900a37dab9105c75add88f"
     }
   },
   {

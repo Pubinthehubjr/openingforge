@@ -6,11 +6,13 @@ import { withBook } from '../../components/BookGate';
 import { Board } from '../../components/Board';
 import { SwipeToRemove } from '../../components/SwipeToRemove';
 import { AddLineSheet } from '../../components/AddLineSheet';
+import { RecommendedOpenings } from '../../components/RecommendedOpenings';
 import { Button, Card, Icon, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
 import { useGaps } from '../../book/useGaps';
 import { OpeningGroup, SIDE_IDS, SIDE_NAMES, deleteGroup, openingFen, openingGroups } from '../../lib/groups';
 import { Repertoire, START_FEN, Side, countUserMoves } from '../../lib/repertoire';
 import { dueLeaves } from '../../lib/drill';
+import { ownLinesAmong } from '../../lib/recommended';
 import { nextDueLabel } from '../../lib/srs';
 import { learnedCount, mainLineFen } from '../../lib/stats';
 import { useMistakes } from '../../lib/mistakesService';
@@ -27,9 +29,12 @@ function Repertoires() {
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
 
   const confirmDelete = ({ group, title }: OpeningGroup) => {
+    const rep = get(SIDE_IDS[group.side]);
+    const own = rep ? ownLinesAmong(rep, group) : 0;
     Alert.alert(
       `Remove ${title}?`,
-      'Its lines will be removed. Lines seen in other openings will still appear there.',
+      (own > 0 ? `This includes ${own} ${own === 1 ? 'line' : 'lines'} that did not come from Recommended openings.\n\n` : '') +
+        'Its lines will be removed. Lines seen in other openings will still appear there.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Remove', style: 'destructive', onPress: () => update(SIDE_IDS[group.side], (r) => deleteGroup(r, group.name)) },
@@ -70,16 +75,19 @@ function Repertoires() {
           ) : undefined
         }
         ListFooterComponent={
-          groups.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setCreating(true)}
-              style={({ pressed }) => [styles.addNew, pressed && { opacity: 0.6 }]}
-            >
-              <Icon name={icons.add} size={16} color={colors.accent} />
-              <Text style={styles.addNewText}>Add new</Text>
-            </Pressable>
-          ) : undefined
+          <>
+            {groups.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setCreating(true)}
+                style={({ pressed }) => [styles.addNew, pressed && { opacity: 0.6 }]}
+              >
+                <Icon name={icons.add} size={16} color={colors.accent} />
+                <Text style={styles.addNewText}>Add new</Text>
+              </Pressable>
+            ) : null}
+            {loaded ? <RecommendedOpenings /> : null}
+          </>
         }
         renderItem={({ item }) => (
           <SwipeToRemove label={`Remove ${item.title}`} onRemove={() => confirmDelete(item)}>

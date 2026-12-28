@@ -32,6 +32,8 @@ export interface CompletedLine {
    * and the share of games from the start position that reach it, 0 to 1. Missing if there was no choice.
    */
   branch?: { ply: number; share: number };
+  /** The share of the rarest reply in it, leaving out those that are the most common in their position. */
+  rarest: number;
 }
 
 export interface CompleteOptions {
@@ -55,7 +57,7 @@ export async function completeLines(opts: CompleteOptions): Promise<CompletedLin
   // The same position can come up in several lines: always answer it the same way.
   const answers = savedAnswers(opts.rep);
   for (let to = from >= USUAL_MOVE - 2 ? from + FURTHER : USUAL_MOVE; to <= LAST_MOVE; to += FURTHER) {
-    const all = await linesTo(opts, to, answers);
+    const all = await mainLines(opts, to, MIN_SHARE, answers);
     if (!all) return null;
     const fresh = all.filter((l) => l.entries.slice(opts.start.length).some((e) => !e.savedId));
     if (fresh.length > 0) return fresh.sort((a, b) => (b.branch?.share ?? 1) - (a.branch?.share ?? 1));
@@ -65,13 +67,28 @@ export async function completeLines(opts: CompleteOptions): Promise<CompletedLin
   return [];
 }
 
-async function linesTo(opts: CompleteOptions, to: number, answers: Map<string, string>): Promise<CompletedLine[] | null> {
+/**
+ * The lines from `start` to about move `to`: one for the most common reply in each position, and one for
+ * every other reply that at least `minShare` of games from the start position meet. Moves chosen for the user
+ * are noted in `answers`.
+ */
+export async function mainLines(
+  opts: CompleteOptions,
+  to: number,
+  minShare: number,
+  answers = savedAnswers(opts.rep),
+): Promise<CompletedLine[] | null> {
   const { rep, start, lookup, evaluate, onProgress } = opts;
   const lines: CompletedLine[] = [];
   let chosen = 0;
 
   /** Follows one position. False if it leads nowhere, null if the engine was taken away. */
-  const visit = async (entries: LineEntry[], share: number, branch?: CompletedLine['branch']): Promise<boolean | null> => {
+  const visit = async (
+    entries: LineEntry[],
+    share: number,
+    rarest: number,
+    branch?: CompletedLine['branch'],
+  ): Promise<boolean | null> => {
     const fen = entries.length ? entries[entries.length - 1].fen : START_FEN;
 
     if (turnOf(fen) === rep.side) {
@@ -85,26 +102,26 @@ async function linesTo(opts: CompleteOptions, to: number, answers: Map<string, s
         answers.set(key, uci);
       }
       onProgress?.(++chosen);
-      return visit(addEntry(rep, entries, uci), share, branch);
+      return visit(addEntry(rep, entries, uci), share, rarest, branch);
     }
 
     // The user has just moved, so the line can end here.
-    const done = () => (lines.push({ entries, branch }), true);
+    const done = () => (lines.push({ entries, branch, rarest }), true);
     if (Math.ceil(entries.length / 2) >= to) return done();
     const replies = ranked(lookup(fen), 'all');
-    const main = replies.filter((r, i) => i === 0 || share * r.share >= MIN_SHARE);
+    const main = replies.filter((r, i) => i === 0 || share * r.share >= minShare);
     let led = false;
     for (const r of main) {
       const reached = share * r.share;
       const next = main.length > 1 ? { ply: entries.length + 1, share: reached } : branch;
-      const res = await visit(addEntry(rep, entries, r.uci), reached, next);
+      const res = await visit(addEntry(rep, entries, r.uci), reached, r === main[0] ? rarest : reached, next);
       if (res === null) return null;
       led ||= res;
     }
     return led || done();
   };
 
-  return (await visit(start, 1)) === null ? null : lines;
+  return (await visit(start, 1, 1)) === null ? null : lines;
 }
 
 /** The user's move for a position: undefined if the book has none, null if the engine was taken away. */
@@ -144,7 +161,7 @@ function savedChild(rep: Repertoire, entries: LineEntry[]): string | undefined {
 }
 
 /** The user's main saved move in every position of the repertoire. */
-function savedAnswers(rep: Repertoire): Map<string, string> {
+export function savedAnswers(rep: Repertoire): Map<string, string> {
   const answers = new Map<string, string>();
   for (const node of Object.values(rep.nodes)) {
     const child = node.children[0];

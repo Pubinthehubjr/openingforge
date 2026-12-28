@@ -21,6 +21,10 @@ they stick.
 - **Repertoires** for White or Black, each with a board preview of its main line and its progress.
 - **Board editor**: tap a piece, then a square. Every move becomes part of a tree, so going back and
   playing something else creates a branch. Promote any branch to the main line, delete moves, add notes.
+- **Autocomplete**: carries a line on from any position with the opponent's main replies. Your moves are
+  the ones strong players choose most, checked by Stockfish.
+- **Recommended openings**: add a whole opening in one go, in three sizes. They come with the app and are
+  worked out from the opening book by `scripts/openings/recommended.mts`.
 - **Stockfish 19** (lite NNUE) runs on the phone, offline: evaluation and the top 3 lines.
   Tap a line to add its move to your repertoire.
 - **How drills work**: every line of the opening, one after another in a random order. The app plays your
