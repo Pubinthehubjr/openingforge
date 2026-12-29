@@ -4,10 +4,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Arrow, Board, uciToMove } from '../../components/Board';
-import { EnginePanel } from '../../components/EnginePanel';
 import { LockableScrollView } from '../../components/ScrollLock';
-import { Button, Card, ProgressBar } from '../../components/ui';
+import { Button, Card, ProgressBar, icons } from '../../components/ui';
 import { Chess } from 'chess.js';
+import { analysePath } from '../../lib/analysis';
 import { DrillLine, allLines, dueLines, linesThrough, shuffled, swapIn } from '../../lib/drill';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupKey, groupView, lineGroupName, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
@@ -59,7 +59,6 @@ export default function Drill() {
   const [missedHere, setMissedHere] = useState(false);
   const [help, setHelp] = useState<null | 'hint' | 'answer'>(null);
   const [skippedLast, setSkippedLast] = useState(false);
-  const [engineOn, setEngineOn] = useState(false);
 
   const resetLine = useCallback((next?: DrillLine) => {
     setPos(next?.start ?? 0);
@@ -68,7 +67,6 @@ export default function Drill() {
     setHelped(false);
     setMissedHere(false);
     setHelp(null);
-    setEngineOn(false);
   }, []);
 
   /** Starts a round with these lines, in a new random order. */
@@ -261,6 +259,15 @@ export default function Drill() {
     : [];
   const opening = openings.length === 1 ? parseKey(openings[0]) : null;
 
+  const analyse = (
+    <Button
+      title="Analyse"
+      icon={icons.analyse}
+      kind="secondary"
+      onPress={() => router.push(analysePath(path.map((nid) => rep.nodes[nid].uci), pos, rep.side))}
+      style={styles.section}
+    />
+  );
   const playedSoFar = path.slice(0, pos).map((nid, i) => moveLabel(i + 1, rep.nodes[nid].san)).join(' ');
 
   return (
@@ -303,6 +310,7 @@ export default function Drill() {
           <Text style={styles.moves}>{playedSoFar || ' '}</Text>
         </View>
 
+        {over && finished ? analyse : null}
         {over ? (
           <Card style={[styles.section, { gap: space.md }]}>
             <Text style={type.title}>Drill complete</Text>
@@ -329,7 +337,10 @@ export default function Drill() {
             />
           </Card>
         ) : finished ? (
-          <Button title={`Next ${one}`} onPress={nextLine} style={styles.section} />
+          <>
+            <Button title={`Next ${one}`} onPress={nextLine} style={styles.section} />
+            {analyse}
+          </>
         ) : userToMove ? (
           <View style={[styles.section, styles.row]}>
             <Button title="Hint" kind="secondary" disabled={help !== null} onPress={() => giveHelp('hint')} style={styles.help} />
@@ -338,11 +349,6 @@ export default function Drill() {
           </View>
         ) : null}
 
-        {finished ? (
-          <View style={styles.section}>
-            <EnginePanel fen={current!.fen} enabled={engineOn} onToggle={() => setEngineOn((v) => !v)} />
-          </View>
-        ) : null}
       </LockableScrollView>
     </SafeAreaView>
   );

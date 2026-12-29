@@ -47,6 +47,8 @@ export interface Punishment {
   line: string[];
   /** The user's winning chances after it, 0 to 100. */
   chances: number;
+  /** Their chances before the blunder. Missing from those found by earlier versions of the app. */
+  before?: number;
 }
 
 /** Fewer games than this could be one person's experiment. */
@@ -57,10 +59,10 @@ const STEADY = 60;
 const MIN_LOSS = 15;
 /** ...and leaves the user with at least this much. */
 const MIN_CHANCES = 65;
-/** A move this close to the best one punishes it too... */
+/** A move this close to the best one is as good. */
 const AS_GOOD = 5;
-/** ...while the rest must be this much worse, or there would be nothing to find. */
-const CLEAR = 8;
+/** Any other that keeps this share of what the blunder gave away is good too, if not the best. */
+const KEEPS = 0.4;
 const QUICK_DEPTH = 12;
 const SURE_DEPTH = 15;
 const TOP = 3;
@@ -225,8 +227,24 @@ export async function punish(evaluate: Evaluate, s: Suspect): Promise<Punishment
   if (!sure) return null;
   const chances = winningChances(sure, s.side);
   if (chances < MIN_CHANCES || chances - winningChances(before, s.side) < MIN_LOSS) return false;
-  const behind = (sure.top ?? []).map((m) => ({ uci: m.uci, by: chances - winningChances(m, s.side) }));
-  const good = behind.filter((m) => m.by <= AS_GOOD).map((m) => m.uci);
-  if (good.length === 0 || good.length === TOP || behind.some((m) => m.by > AS_GOOD && m.by < CLEAR)) return false;
-  return { good, line: sure.line.slice(0, 5), chances };
+  const good = (sure.top ?? []).filter((m) => chances - winningChances(m, s.side) <= AS_GOOD).map((m) => m.uci);
+  // If every top move is as good, there is nothing to find.
+  if (good.length === 0 || good.length === TOP) return false;
+  return { good, line: sure.line.slice(0, 5), chances, before: winningChances(before, s.side) };
+}
+
+/**
+ * How well a move punishes a blunder: "best" if nothing is clearly better, "good" if it still gains from it, and
+ * "miss" if it lets the opponent off. Null if the engine was taken over.
+ */
+export async function grade(evaluate: Evaluate, s: Suspect & Punishment, uci: string): Promise<'best' | 'good' | 'miss' | null> {
+  if (s.good.includes(uci)) return 'best';
+  const blundered = play(s.fen, s.uci);
+  if (!blundered) return 'miss';
+  const verdict = await evaluate(blundered, { depth: SURE_DEPTH, only: uci });
+  if (!verdict) return null;
+  const after = winningChances(verdict, s.side);
+  if (s.chances - after <= AS_GOOD) return 'best';
+  const before = s.before ?? 50;
+  return after >= Math.max(MIN_CHANCES, before + KEEPS * (s.chances - before)) ? 'good' : 'miss';
 }

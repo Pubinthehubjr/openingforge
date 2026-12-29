@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useEngine } from '../engine/EngineProvider';
 import { patient } from '../engine/patient';
 import type { Group } from '../lib/groups';
+import type { Evaluate } from '../lib/mistakes';
 import { PunishRecords, Puzzle, ROUND, again, extend, fresh, record } from '../lib/punishRound';
 import type { Repertoire } from '../lib/repertoire';
-import { Punishment, Suspect, punish, staysIn, suspects } from './blunders';
+import { Punishment, Suspect, grade, punish, staysIn, suspects } from './blunders';
 import { getBook } from './bookStore';
 
 /** Keeps the blunders found and how practising them went, so that each move is only checked once. */
@@ -58,11 +59,38 @@ const known = (s: Suspect): Puzzle | null => {
   return c ? { ...s, ...c } : null;
 };
 
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Set while the user waits for their move to be graded. The engine does one thing at a time, and this comes first. */
+let urgent: Promise<unknown> | null = null;
+
+/** Asks the engine, and again if something else cut the search short, such as an analysis that has just closed. */
+function persistent(evaluate: Evaluate, live: () => boolean, before: () => Promise<unknown> = async () => {}): Evaluate {
+  const ask = patient(evaluate, live);
+  return async (fen, opts) => {
+    for (let tries = 0; tries < 40 && live(); tries++) {
+      await before();
+      const verdict = await ask(fen, opts);
+      if (verdict) return verdict;
+      await wait(100);
+    }
+    return null;
+  };
+}
+
+/** For looking for blunders: makes way for grading. */
+const inBackground = (evaluate: Evaluate, live: () => boolean) =>
+  persistent(evaluate, live, async () => {
+    while (urgent) await urgent;
+  });
+
 export interface PunishRound {
   /** Null until the round has begun. It grows while `searching`. */
   puzzles: Puzzle[] | null;
   searching: boolean;
   failed: boolean;
+  /** How good a move is, or null if that couldn't be worked out. */
+  gradeMove: (puzzle: Puzzle, uci: string) => Promise<'best' | 'good' | 'miss' | null>;
   /** Starts another round, or tries again. */
   restart: () => void;
 }
@@ -80,11 +108,14 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
   const [attempt, setAttempt] = useState(0);
   // Kept while the engine starts or the screen is left for a moment, so the user's place isn't lost.
   const round = useRef<Puzzle[]>([]);
+  /** Whether the screen is in front. */
+  const front = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
       if (!rep || !group || !loaded) return;
       let live = true;
+      front.current = true;
       let asking = false;
       // Going through the book takes a moment: let the screen appear first.
       const timer = setTimeout(async () => {
@@ -104,7 +135,7 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
           if (round.current.length < ROUND) {
             if (status === 'error') throw new Error('Stockfish could not start');
             if (status !== 'ready') return; // This runs again once it is.
-            const ask = patient(evaluate, () => live);
+            const ask = inBackground(evaluate, () => live);
             let tried = 0;
             for (const s of all) {
               if (round.current.length >= ROUND || tried >= MAX_SEARCH || s.hint < MIN_HINT) break;
@@ -131,6 +162,7 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
       }, 50);
       return () => {
         live = false;
+        front.current = false;
         clearTimeout(timer);
         if (asking) stop();
         save();
@@ -140,6 +172,23 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
     }, [rep?.id, group?.name, loaded, status, evaluate, stop, attempt]),
   );
 
+  const ready = useRef(false);
+  useEffect(() => {
+    ready.current = status === 'ready';
+  }, [status]);
+  const gradeMove: PunishRound['gradeMove'] = async (puzzle, uci) => {
+    while (urgent) await urgent;
+    const job = (async () => {
+      // Blunders found before can be shown while the engine is still starting.
+      for (let i = 0; i < 40 && !ready.current && !puzzle.good.includes(uci); i++) await wait(250);
+      return grade(persistent(evaluate, () => front.current), puzzle, uci);
+    })().catch(() => null);
+    urgent = job;
+    const result = await job;
+    urgent = null;
+    return result;
+  };
+
   const restart = () => {
     round.current = [];
     setPuzzles(null);
@@ -147,5 +196,5 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
     setFailed(false);
     setAttempt((n) => n + 1);
   };
-  return { puzzles, searching, failed, restart };
+  return { puzzles, searching, failed, gradeMove, restart };
 }

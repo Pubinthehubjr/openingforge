@@ -1,15 +1,16 @@
 import { Chess } from 'chess.js';
 import * as Haptics from 'expo-haptics';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatOneIn } from '../../book/bookView';
 import { play, stepsTo } from '../../book/blunders';
-import { recordPunish, usePunishRound } from '../../book/punishService';
+import { PunishRound, recordPunish, usePunishRound } from '../../book/punishService';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { LockableScrollView } from '../../components/ScrollLock';
-import { Button, Card, ProgressBar } from '../../components/ui';
+import { Button, Card, ProgressBar, icons } from '../../components/ui';
+import { analysePath, ucisOf } from '../../lib/analysis';
 import { SIDE_IDS, findGroup, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { recordPractice } from '../../lib/practiceService';
 import { Puzzle } from '../../lib/punishRound';
@@ -32,7 +33,7 @@ export default function Punish() {
   const rep = key ? get(SIDE_IDS[key.side]) : undefined;
   const group = useMemo(() => (rep && key?.name ? findGroup(rep, key.name) : undefined), [rep, key?.name]);
   const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
-  const { puzzles, searching, failed, restart } = usePunishRound(rep, group);
+  const { puzzles, searching, failed, gradeMove, restart } = usePunishRound(rep, group);
   const [index, setIndex] = useState(0);
   const [clean, setClean] = useState(0);
 
@@ -56,6 +57,7 @@ export default function Punish() {
           index={index}
           count={count}
           searching={searching}
+          gradeMove={gradeMove}
           onNext={(right) => {
             if (right) setClean((n) => n + 1);
             setIndex((i) => i + 1);
@@ -86,12 +88,13 @@ export default function Punish() {
   );
 }
 
-function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
+function PuzzleView({ puzzle, rep, index, count, searching, gradeMove, onNext }: {
   puzzle: Puzzle;
   rep: Repertoire;
   index: number;
   count: number;
   searching: boolean;
+  gradeMove: PunishRound['gradeMove'];
   onNext: (right: boolean) => void;
 }) {
   const { width } = useWindowDimensions();
@@ -107,7 +110,17 @@ function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
   const [wrong, setWrong] = useState<string | null>(null);
   const [slipped, setSlipped] = useState(false);
   const [help, setHelp] = useState<null | 'hint' | 'answer'>(null);
-  const [played, setPlayed] = useState<{ uci: string; fen: string } | null>(null);
+  const [played, setPlayed] = useState<{ san: string; uci: string; fen: string; good: 'best' | 'good' } | null>(null);
+  // On the board while Stockfish decides how good it is.
+  const [trying, setTrying] = useState<{ uci: string; fen: string } | null>(null);
+  const [unsure, setUnsure] = useState(false);
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const ready = pos === steps.length;
 
   useEffect(() => {
@@ -116,20 +129,32 @@ function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
     return () => clearTimeout(t);
   }, [pos, ready, steps.length]);
 
-  const last = played ?? (pos > 0 ? steps[pos - 1] : null);
+  const last = played ?? trying ?? (pos > 0 ? steps[pos - 1] : null);
   const fen = last?.fen ?? START_FEN;
 
   const onMove = useCallback(
-    (move: MoveInput) => {
+    async (move: MoveInput) => {
       const chess = new Chess(fen);
       let uci: string;
+      let san: string;
       try {
         const m = chess.move({ from: move.from, to: move.to, promotion: move.promotion ?? 'q' });
         uci = m.from + m.to + (m.promotion ?? '');
+        san = m.san;
       } catch {
         return;
       }
-      if (!puzzle.good.includes(uci)) {
+      setWrong(null);
+      setUnsure(false);
+      setTrying({ uci, fen: chess.fen() });
+      const good = await gradeMove(puzzle, uci);
+      if (!shown.current) return;
+      setTrying(null);
+      if (!good) {
+        setUnsure(true);
+        return;
+      }
+      if (good === 'miss') {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         void playSound('wrong');
         setWrong(uci);
@@ -138,12 +163,11 @@ function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void playSound('done');
-      setWrong(null);
-      setPlayed({ uci, fen: chess.fen() });
+      setPlayed({ san, uci, fen: chess.fen(), good });
       recordPunish(puzzle.key, !slipped);
       recordPractice();
     },
-    [fen, puzzle, slipped],
+    [fen, puzzle, slipped, gradeMove],
   );
 
   const giveHelp = (kind: 'hint' | 'answer') => {
@@ -153,6 +177,12 @@ function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
   const skip = () => {
     recordPunish(puzzle.key, false);
     onNext(false);
+  };
+
+  /** Opens just after the blunder, with the best way to go on as the moves that follow. */
+  const analyse = () => {
+    const after = steps[steps.length - 1].fen;
+    router.push(analysePath([...steps.map((s) => s.uci), ...ucisOf(after, puzzle.line)], steps.length, rep.side));
   };
 
   const marks: Record<string, string> = {};
@@ -183,7 +213,7 @@ function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
           fen={fen}
           size={Math.min(width, 520)}
           orientation={rep.side}
-          onMove={ready && !played ? onMove : undefined}
+          onMove={ready && !played && !trying ? (m) => void onMove(m) : undefined}
           lastMove={last ? uciToMove(last.uci) : null}
           marks={marks}
           arrows={arrows}
@@ -191,7 +221,7 @@ function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
       </View>
       <View style={styles.section}>
         <Text style={[styles.prompt, played ? { color: slipped ? colors.accent : colors.good } : wrong && { color: colors.bad }]}>
-          {played ? 'Punished' : !ready ? 'Playing up to the blunder…' : wrong ? 'That lets them off. Try again.' : `${blunder} is a blunder. Punish it.`}
+          {played ? (played.good === 'best' ? 'Punished' : `${played.san} is good, but there is even better`) : trying ? 'Checking your move…' : unsure ? 'That move could not be checked. Try it again.' : !ready ? 'Playing up to the blunder…' : wrong ? 'That lets them off. Try again.' : `${blunder} is a blunder. Punish it.`}
         </Text>
         <Text style={styles.moves}>{steps.slice(0, pos).map((s, i) => moveLabel(i + 1, s.san)).join(' ') || ' '}</Text>
       </View>
@@ -199,14 +229,17 @@ function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
         <Card style={[styles.section, { gap: space.sm }]}>
           <Text style={type.headline}>{line}</Text>
           <Text style={type.callout}>
-            {played.uci === puzzle.good[0] ? '' : 'Your move is as good. '}
+            {played.good === 'best' && played.uci !== puzzle.good[0] ? 'Your move is as good. ' : ''}
             People play {blunder} in {formatOneIn(Math.max(1, Math.round(1 / puzzle.share)))} games here.
           </Text>
         </Card>
       ) : null}
       {played ? (
-        <Button title="Next" onPress={() => onNext(!slipped)} style={styles.section} />
-      ) : ready ? (
+        <>
+          <Button title="Next" onPress={() => onNext(!slipped)} style={styles.section} />
+          <Button title="Analyse" icon={icons.analyse} kind="secondary" onPress={analyse} style={styles.section} />
+        </>
+      ) : ready && !trying ? (
         <View style={[styles.section, styles.row]}>
           <Button title="Hint" kind="secondary" disabled={help !== null} onPress={() => giveHelp('hint')} style={styles.help} />
           <Button title="Show answer" kind="secondary" disabled={help === 'answer'} onPress={() => giveHelp('answer')} style={styles.help} />

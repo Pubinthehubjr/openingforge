@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import type { BookMove } from '../src/book/appBook';
-import { Suspect, play, punish, staysIn, stepsTo, suspects } from '../src/book/blunders';
+import { Suspect, grade, play, punish, staysIn, stepsTo, suspects } from '../src/book/blunders';
 import { emptySide, findGroup } from '../src/lib/groups';
 import type { Evaluate, Verdict } from '../src/lib/mistakes';
 import { PunishRecords, Puzzle, ROUND, again, extend, fresh, record } from '../src/lib/punishRound';
@@ -104,8 +104,22 @@ test('a blunder must cost enough, leave a good position and have a clear answer'
   assert.equal(await punish(engine(400, 500, [100, 0]), suspect), false, 'was winning anyway');
   assert.equal(await punish(engine(-600, 0, [-300, -300]), suspect), false, 'still not better');
   assert.equal(await punish(engine(30, 500, [490, 480]), suspect), false, 'anything wins');
-  assert.equal(await punish(engine(30, 500, [380, 100]), suspect), false, 'the second move is nearly as good');
+  assert.deepEqual((await punish(engine(30, 500, [380, 100]), suspect) as { good: string[] }).good, ['d2d4'], 'a second good move does not spoil it');
   assert.equal(await punish(async () => null, suspect), null, 'engine taken over');
+});
+
+test('every move is graded: the best, others that still gain from the blunder, and those that let them off', async () => {
+  const p = { ...suspect, good: ['d2d4'], line: ['d4'], chances: 90, before: 52 };
+  const scores: Record<string, number> = { b1c3: 560, e1g1: 300, a2a3: 80, h2h3: 180 };
+  const ev: Evaluate = async (_fen, { only }) => ({ cp: scores[only!], best: only!, line: [] });
+  const none: Evaluate = async () => null;
+  assert.equal(await grade(none, p, 'd2d4'), 'best', 'known without asking');
+  assert.equal(await grade(ev, p, 'b1c3'), 'best', 'about as good');
+  assert.equal(await grade(ev, p, 'e1g1'), 'good');
+  assert.equal(await grade(ev, p, 'a2a3'), 'miss');
+  assert.equal(await grade(ev, p, 'h2h3'), 'miss', 'better than before, but keeps little of it');
+  assert.equal(await grade(ev, { ...p, before: undefined }, 'e1g1'), 'good', 'found by an earlier version');
+  assert.equal(await grade(none, p, 'e1g1'), null);
 });
 
 test('it works for Black too, whose scores are the other way round', async () => {
