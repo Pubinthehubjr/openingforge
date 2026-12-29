@@ -82,7 +82,7 @@ export function extendLine(
 export function recordDrillAnswer(rep: Repertoire, nodeId: string, correct: boolean, now = Date.now()): Repertoire {
   const card = rep.cards[nodeId] ?? newCard(now);
   if (correct && !isDue(card, now) && card.lapses === 0) return rep;
-  const next = correct && !isDue(card, now) ? card : review(card, correct, now);
+  const next = correct && !isDue(card, now) ? { ...card, lastReviewed: now } : review(card, correct, now);
   const rights = correct ? (card.rights ?? card.reps) + 1 : 0;
   return { ...rep, cards: { ...rep.cards, [nodeId]: { ...next, rights } } };
 }

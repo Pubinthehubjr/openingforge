@@ -11,12 +11,14 @@ import { Chess } from 'chess.js';
 import { DrillLine, allLines, dueLines, linesThrough, shuffled, swapIn } from '../../lib/drill';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupKey, groupView, lineGroupName, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
+import { PlanTask, taskLines } from '../../lib/plan';
 import { recordPractice } from '../../lib/practiceService';
 import { playSound } from '../../lib/sounds';
 import { extendLine, recordDrillAnswer } from '../../lib/srs';
 import { troubleLines } from '../../lib/trouble';
 import { recordTrained } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
+import { currentPlan, useTimed } from '../../lib/trainingService';
 import { colors, space, type } from '../../theme';
 
 type Feedback =
@@ -28,15 +30,18 @@ type Feedback =
 
 export default function Drill() {
   // `focus` (position ids, comma-separated) drills only those positions, as the Your games screen does.
-  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
+  // `task` drills what is left of that task in today's plan.
+  const { id, focus, task: taskKind } = useLocalSearchParams<{ id: string; focus?: string; task?: PlanTask['kind'] }>();
+  useTimed('drill');
   const { get, update, repertoires, loaded } = useRepertoires();
   // "w" drills every White line, "w:Italian Game" only that opening's lines, and "due" the lines due, of
   // either colour, as Home does.
   const dueOnly = id === 'due';
-  const trouble = id === 'trouble'; // only the moves that keep going wrong
+  const planned = id === 'plan';
+  const trouble = id === 'trouble' || (planned && taskKind === 'trouble'); // only the moves that keep going wrong
   const key = parseKey(id ?? '');
   const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
-  const title = trouble ? 'trouble spots' : dueOnly ? 'lines due' : !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
+  const title = planned ? "today's plan" : trouble ? 'trouble spots' : dueOnly ? 'lines due' : !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
@@ -82,13 +87,17 @@ export default function Drill() {
 
   // What "all lines" means at the end: the lines this drill began with.
   const [everyLine, setEveryLine] = useState<DrillLine[]>([]);
-  const about = focus ? 'From your games' : '';
+  const fromGames = !!focus || (planned && taskKind === 'missed');
+  const about = fromGames ? 'From your games' : '';
   const started = useRef(false);
   useEffect(() => {
     if (!loaded || started.current) return;
     started.current = true;
     let all: DrillLine[] = [];
-    if (trouble) all = troubleLines((['w', 'b'] as const).map((s) => get(SIDE_IDS[s])!));
+    if (planned) {
+      const task = currentPlan()?.tasks.find((t) => t.kind === taskKind);
+      if (task) all = taskLines(task, (['w', 'b'] as const).map((s) => get(SIDE_IDS[s])!));
+    } else if (trouble) all = troubleLines((['w', 'b'] as const).map((s) => get(SIDE_IDS[s])!));
     else if (dueOnly) all = (['w', 'b'] as const).flatMap((s) => dueLines(get(SIDE_IDS[s])!));
     else if (key) {
       const whole = get(SIDE_IDS[key.side])!;
@@ -98,7 +107,7 @@ export default function Drill() {
     }
     setEveryLine(all);
     startRound(all, about);
-  }, [loaded, dueOnly, trouble, key, focus, about, get, startRound]);
+  }, [loaded, planned, taskKind, dueOnly, trouble, key, focus, about, get, startRound]);
 
   const line = lines?.[index];
   const sideId = SIDE_IDS[line?.side ?? 'w'];
@@ -157,7 +166,7 @@ export default function Drill() {
       if (match !== nextId) {
         // Another move from your lines. Play a line that has it now, and this one later.
         let next = swapIn(lines, index, pos, match);
-        if (!next && focus) {
+        if (!next && fromGames) {
           next = lines.map((l, i) => (i === index ? { ...l, path: [...path.slice(0, pos), match, ...extendLine(rep, match)] } : l));
         }
         if (!next) {
@@ -173,7 +182,7 @@ export default function Drill() {
       setHelp(null);
       setPos((p) => p + 1);
     },
-    [rep, lines, index, path, current, userToMove, nextId, missedHere, pos, update, sideId, miss, focus],
+    [rep, lines, index, path, current, userToMove, nextId, missedHere, pos, update, sideId, miss, fromGames],
   );
 
   useEffect(() => {
@@ -302,12 +311,13 @@ export default function Drill() {
                 ? `You solved ${lines.length === 1 ? `the ${one}` : `all ${lines.length} ${many}`} with no mistakes or hints.`
                 : `You solved ${solved} of ${lines.length} ${lines.length === 1 ? one : many} with no mistakes or hints.`}
             </Text>
+            {planned ? <Button title="Back to today's plan" onPress={() => router.back()} /> : null}
             {wrongLines.length > 0 ? (
-              <Button title={`Drill ${many} with mistakes (${wrongLines.length})`} onPress={() => startRound(wrongLines, trouble ? 'Moves with mistakes' : 'Lines with mistakes')} />
+              <Button title={`Drill ${many} with mistakes (${wrongLines.length})`} kind={planned ? 'secondary' : 'primary'} onPress={() => startRound(wrongLines, trouble ? 'Moves with mistakes' : 'Lines with mistakes')} />
             ) : null}
             <Button
               title={trouble ? 'Drill them again' : 'Drill all lines'}
-              kind={wrongLines.length > 0 ? 'secondary' : 'primary'}
+              kind={planned || wrongLines.length > 0 ? 'secondary' : 'primary'}
               onPress={() => startRound(everyLine, about)}
             />
             <Button

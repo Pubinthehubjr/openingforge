@@ -2,17 +2,17 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, ListGroup, ListRow, ScreenTitle, SectionLabel, icons } from '../../components/ui';
-import { openingGroups } from '../../lib/groups';
-import { useGames } from '../../lib/gamesService';
-import { formatTime } from '../../lib/reminders';
-import { updateReminder, useReminderSettings } from '../../lib/reminderService';
-import { BookState, useBookState } from '../../book/bookStore';
-import { GetBookCard } from '../../components/BookGate';
-import { setPreferences, useBoardTheme, usePreferences } from '../../lib/preferences';
-import { useRepertoires } from '../../lib/store';
-import { colors, space, type } from '../../theme';
-import { VERSION } from '../../version';
+import { Button, ListGroup, ListRow, SectionLabel, icons } from '../components/ui';
+import { openingGroups } from '../lib/groups';
+import { useGames } from '../lib/gamesService';
+import { formatTime } from '../lib/reminders';
+import { updateReminder, useReminderSettings } from '../lib/reminderService';
+import { BookState, useBookState } from '../book/bookStore';
+import { GetBookCard } from '../components/BookGate';
+import { setPreferences, useBoardTheme, usePreferences } from '../lib/preferences';
+import { useRepertoires } from '../lib/store';
+import { colors, space, type } from '../theme';
+import { VERSION } from '../version';
 
 
 function bookDetail(s: BookState): string {
@@ -28,9 +28,8 @@ export default function Settings() {
   const { username } = useGames();
   const openings = useMemo(() => openingGroups(repertoires).length, [repertoires]);
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle title="Settings" />
         <GetBookCard />
 
         <SectionLabel>Your data</SectionLabel>

@@ -9,7 +9,7 @@ export function dayKey(d: Date): string {
 }
 
 /** The day `n` days from `d`, at noon, so that changes to and from summer time never skip a day. */
-function addDays(d: Date, n: number): Date {
+export function addDays(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
 }
 

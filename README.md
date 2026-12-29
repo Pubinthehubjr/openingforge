@@ -81,7 +81,7 @@ The same checks run on GitHub for every push.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/app/` | Screens (Expo Router). `(tabs)/` holds Home, Drill (`train.tsx`), Repertoires, Play (`spar.tsx`) and Settings; the editor, drill, backup and licences screens open on top. |
+| `src/app/` | Screens (Expo Router). `(tabs)/` holds Home, Drill (`train.tsx`), Repertoires, Play (`spar.tsx`) and Progress; Settings, the editor, drill, backup and licences screens open on top. |
 | `src/components/` | The board, engine panel, move list, and shared UI parts in `ui.tsx`. |
 | `src/theme.ts` | Design tokens: colours, spacing, corner radii and text styles. |
 | `src/lib/` | The move tree and PGN (`repertoire.ts`), spaced repetition (`srs.ts`), training stats (`stats.ts`), backups (`backup.ts`), and saving to the device (`store.tsx`). |

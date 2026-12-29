@@ -17,6 +17,7 @@ export const icons = {
   home: { ios: 'house.fill', android: 'home' },
   train: { ios: 'bolt.fill', android: 'bolt' },
   repertoires: { ios: 'books.vertical.fill', android: 'library_books' },
+  progress: { ios: 'chart.bar.fill', android: 'bar_chart' },
   settings: { ios: 'gearshape.fill', android: 'settings' },
   add: { ios: 'plus', android: 'add' },
   chevron: { ios: 'chevron.right', android: 'chevron_right' },
@@ -101,7 +102,8 @@ export function Card({ children, style, onPress, onLongPress }: {
 export function ScreenTitle({ title, subtitle, action }: {
   title: string;
   subtitle?: string;
-  action?: { icon: IconName; label: string; onPress: () => void };
+  /** `quiet` is for a button that is not what the screen is about, such as Settings. */
+  action?: { icon: IconName; label: string; onPress: () => void; quiet?: boolean };
 }) {
   return (
     <View style={styles.titleRow}>
@@ -115,9 +117,9 @@ export function ScreenTitle({ title, subtitle, action }: {
           accessibilityLabel={action.label}
           onPress={action.onPress}
           hitSlop={8}
-          style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.roundButton, action.quiet && { backgroundColor: colors.cardAlt }, pressed && styles.pressed]}
         >
-          <Icon name={action.icon} size={18} color={colors.onAccent} />
+          <Icon name={action.icon} size={18} color={action.quiet ? colors.text : colors.onAccent} />
         </Pressable>
       ) : null}
     </View>

@@ -32,15 +32,16 @@ export function troubleSpots(reps: Repertoire[]): TroubleSpot[] {
     .sort((a, b) => b.misses - a.misses);
 }
 
-/** Drill lines that lead up to each spot and end with its move. */
-export function troubleLines(reps: Repertoire[], max = TROUBLE_DRILL): DrillLine[] {
-  return troubleSpots(reps)
-    .slice(0, max)
-    .map(({ side, nodeId }) => {
-      const path = pathTo(reps.find((r) => r.side === side)!, nodeId).map((n) => n.id);
-      return { side, path, from: path.length - 1, start: Math.max(0, path.length - 1 - LEAD_IN) };
-    });
+/** Drill lines that lead up to each of these spots and end with its move. */
+export function spotLines(reps: Repertoire[], spots: Pick<TroubleSpot, 'side' | 'nodeId'>[]): DrillLine[] {
+  return spots.map(({ side, nodeId }) => {
+    const path = pathTo(reps.find((r) => r.side === side)!, nodeId).map((n) => n.id);
+    return { side, path, from: path.length - 1, start: Math.max(0, path.length - 1 - LEAD_IN) };
+  });
 }
+
+/** A drill of the most missed spots. */
+export const troubleLines = (reps: Repertoire[], max = TROUBLE_DRILL): DrillLine[] => spotLines(reps, troubleSpots(reps).slice(0, max));
 
 /** A spot in a few words, such as "Italian Game, 4. c3". */
 export function troubleTitle(rep: Repertoire, spot: TroubleSpot): string {

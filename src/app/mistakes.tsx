@@ -10,6 +10,7 @@ import { Level, Mistake, countWithin } from '../lib/mistakes';
 import { setKept, useMistakeCheck, useMistakes } from '../lib/mistakesService';
 import { deleteNode, moveLabel } from '../lib/repertoire';
 import { useRepertoires } from '../lib/store';
+import { useTimed } from '../lib/trainingService';
 import { colors, radius, space, type } from '../theme';
 
 const BOARD = 116;
@@ -17,6 +18,7 @@ const LEVEL: Record<Level, string> = { blunder: 'Blunder', mistake: 'Mistake', r
 
 /** Runs Stockfish over the user's own moves and lists the ones that give away too much. */
 export default function Mistakes() {
+  useTimed('repertoire');
   const { loaded, total, checked, mistakes, kept } = useMistakes();
   const { failed, retry } = useMistakeCheck();
   const engine = useEngine();

@@ -54,12 +54,14 @@ import {
   setComment,
 } from '../../lib/repertoire';
 import { useRepertoires } from '../../lib/store';
+import { useTimed } from '../../lib/trainingService';
 import { colors } from '../../theme';
 
 /** Width of the evaluation bar beside the board. */
 const EVAL_BAR = 20;
 
 export default function RepertoireEditor() {
+  useTimed('repertoire');
   // `at` (a move's node id) and `play` (a move, as UCI) open the editor there, as the Gaps list does.
   // `all` is set when looking through every line of one side, rather than adding a new one.
   const { id, at, play: playAt, all } = useLocalSearchParams<{ id: string; at?: string; play?: string; all?: string }>();

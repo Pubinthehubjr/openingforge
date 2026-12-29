@@ -37,8 +37,8 @@ export default function TabLayout() {
         options={{ title: 'Play', tabBarIcon: ({ color, size }) => <PawnIcon color={color} size={size} /> }}
       />
       <Tabs.Screen
-        name="settings"
-        options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Icon name={icons.settings} color={color} size={size - 2} /> }}
+        name="progress"
+        options={{ title: 'Progress', tabBarIcon: ({ color, size }) => <Icon name={icons.progress} color={color} size={size - 2} /> }}
       />
     </Tabs>
   );

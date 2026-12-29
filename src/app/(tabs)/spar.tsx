@@ -31,6 +31,7 @@ import {
   trunkTo,
 } from '../../lib/spar';
 import { useRepertoires } from '../../lib/store';
+import { useTimed } from '../../lib/trainingService';
 import { colors, radius, space, type } from '../../theme';
 
 const RANDOM = 'random';
@@ -57,6 +58,7 @@ interface Game {
 export default withBook('Play', Spar);
 
 function Spar() {
+  useTimed('play');
   const { repertoires, loaded, get } = useRepertoires();
   const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
   const [choice, setChoice] = useState<string>(RANDOM);

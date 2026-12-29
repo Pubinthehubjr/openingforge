@@ -2,21 +2,25 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { withBook } from '../../components/BookGate';
-import { StreakCard } from '../../components/StreakCard';
+import { settingsAction, withBook } from '../../components/BookGate';
+import { PlanCard, usePlan, useToday } from '../../components/PlanCard';
 import { TroubleCard } from '../../components/TroubleCard';
 import { AddLineSheet } from '../../components/AddLineSheet';
-import { Button, Card, Icon, ProgressRing, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
+import { Button, Card, Icon, ScreenTitle, SideDot, icons } from '../../components/ui';
 import { formatOneIn } from '../../book/bookView';
-import { gapTitle } from '../../book/gaps';
-import { useGaps } from '../../book/useGaps';
+import { gapPath, useNextGap } from '../../book/useNextGap';
+import { activityWeek, duration } from '../../lib/activity';
 import { addExample } from '../../lib/example';
 import { practisedSince } from '../../lib/gameScan';
 import { useGames, useScan } from '../../lib/gamesService';
-import { SIDE_IDS, openingGroups, playedAsBoth } from '../../lib/groups';
+import { SIDE_IDS } from '../../lib/groups';
+import type { PlanTask } from '../../lib/plan';
+import { streak, weekOf } from '../../lib/practice';
+import { usePractice } from '../../lib/practiceService';
 import type { Repertoire } from '../../lib/repertoire';
-import { relativeTime, trainingSummary } from '../../lib/stats';
+import { trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
+import { useTraining } from '../../lib/trainingService';
 import { colors, space, type } from '../../theme';
 
 function today(): string {
@@ -28,14 +32,15 @@ export default withBook('Home', Home);
 function Home() {
   const { repertoires, loaded, get, update } = useRepertoires();
   const [creating, setCreating] = useState(false);
-  const groups = useMemo(() => openingGroups(repertoires), [repertoires]);
+  const day = useToday();
+  const plan = usePlan(day);
+  const has = (kind: PlanTask['kind']) => !!plan?.tasks.some((t) => t.task.kind === kind);
   const summary = useMemo(() => trainingSummary(repertoires), [repertoires]);
-  const progress = summary.total === 0 ? 0 : summary.learned / summary.total;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle title="Home" subtitle={today()} />
+        <ScreenTitle title="Home" subtitle={today()} action={settingsAction} />
 
         {!loaded ? null : summary.total === 0 ? (
           <Card style={styles.hero}>
@@ -50,97 +55,63 @@ function Home() {
             <Button title="Add your first line" icon={icons.add} onPress={() => setCreating(true)} style={{ marginTop: space.sm }} />
             <Button title="Try an example opening" kind="secondary" onPress={() => update(SIDE_IDS.w, (r) => addExample(r))} />
           </Card>
-        ) : summary.due > 0 ? (
-          <Card style={styles.hero}>
-            <View style={styles.heroRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={type.caption}>Due today</Text>
-                <Text style={type.number}>{summary.due}</Text>
-                <Text style={type.callout}>
-                  {summary.due === 1 ? 'line' : 'lines'} to review · about {summary.minutes} min
-                </Text>
-              </View>
-              <ProgressRing value={progress} size={84} stroke={8}>
-                <Text style={styles.ringText}>{Math.round(progress * 100)}%</Text>
-                <Text style={styles.ringLabel}>learned</Text>
-              </ProgressRing>
-            </View>
-            <Button
-              title="Start"
-              icon={icons.play}
-              onPress={() => router.push('/drill/due')}
-            />
-          </Card>
-        ) : (
-          <Card style={styles.hero}>
-            <View style={styles.heroRow}>
-              <View style={{ flex: 1, gap: space.xs }}>
-                <Icon name={icons.check} size={30} color={colors.good} />
-                <Text style={type.title}>All caught up</Text>
-                <Text style={type.callout}>
-                  {summary.nextReview ? `Your next review is ${relativeTime(summary.nextReview)}.` : 'Add moves to start training.'}
-                </Text>
-              </View>
-              <ProgressRing value={progress} size={84} stroke={8} color={colors.good}>
-                <Text style={styles.ringText}>{Math.round(progress * 100)}%</Text>
-                <Text style={styles.ringLabel}>learned</Text>
-              </ProgressRing>
-            </View>
-          </Card>
-        )}
-
-        {loaded && summary.total > 0 ? <StreakCard /> : null}
-
-        {loaded ? <TroubleCard /> : null}
-
-        {loaded && summary.total > 0 ? <NextGap white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
-
-        {loaded && summary.total > 0 ? <GamesCard white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
-
-        {summary.total > 0 ? (
-          <>
-            <SectionLabel>Your progress</SectionLabel>
-            <View style={styles.stats}>
-              <Stat value={groups.length} label={groups.length === 1 ? 'Opening' : 'Openings'} />
-              <Stat value={summary.learned} label="Learned" />
-              <Stat value={summary.total} label="Moves" />
-            </View>
-          </>
+        ) : plan ? (
+          <PlanCard plan={plan} due={summary.due} />
         ) : null}
+
+        {loaded && summary.total > 0 ? <WeekCard day={day} /> : null}
+
+        {loaded && !has('trouble') ? <TroubleCard /> : null}
+
+        {loaded && summary.total > 0 && !has('gap') ? <NextGapCard /> : null}
+
+        {loaded && summary.total > 0 && !has('missed') ? <GamesCard white={get(SIDE_IDS.w)} black={get(SIDE_IDS.b)} /> : null}
       </ScrollView>
       <AddLineSheet visible={creating} onClose={() => setCreating(false)} />
     </SafeAreaView>
   );
 }
 
-/** The most common gap across all your lines, White or Black, with a button that opens it. */
-function NextGap({ white, black }: { white?: Repertoire; black?: Repertoire }) {
-  const whiteGaps = useGaps(white, undefined);
-  const blackGaps = useGaps(black, undefined);
-  const both = useMemo(() => playedAsBoth([white, black].filter((r): r is Repertoire => !!r)), [white, black]);
-  if (!whiteGaps || !blackGaps) return null;
-  const w = whiteGaps[0];
-  const b = blackGaps[0];
-  const next = w && (!b || w.chance >= b.chance) ? { gap: w, side: 'w' as const } : b ? { gap: b, side: 'b' as const } : null;
+/** This week in a line, and the way to the rest of it. */
+function WeekCard({ day }: { day: string }) {
+  const training = useTraining();
+  const practice = usePractice();
+  const { games, puzzles } = useGames();
+  if (!training || !practice) return null;
+  const now = new Date(`${day}T12:00:00`);
+  const week = activityWeek(training.activity, games, puzzles, now);
+  const drilled = weekOf(practice, now).days.filter((d) => d.lines > 0).length;
+  const days = streak(practice, now);
+  return (
+    <Card style={styles.gap} onPress={() => router.push('/progress')}>
+      <View style={styles.repHead}>
+        <Icon name={icons.progress} size={14} color={colors.accent} />
+        <Text style={[type.caption, { flex: 1 }]}>This week</Text>
+        <Icon name={icons.chevron} size={13} color={colors.faint} />
+      </View>
+      <Text style={type.body}>
+        {[`Drilled ${drilled} of ${training.goals.days} days`, duration(week.total), days > 1 ? `${days}-day streak` : null].filter(Boolean).join(' · ')}
+      </Text>
+    </Card>
+  );
+}
+
+/** The most common gap across all your lines, with a button that opens it. */
+function NextGapCard() {
+  const next = useNextGap();
   if (!next) return null;
-  const { gap, side } = next;
-  const total = whiteGaps.length + blackGaps.length;
-  const open = () => {
-    const play = gap.uci ? `&play=${gap.uci}` : '';
-    router.push(`/rep/${SIDE_IDS[side]}?at=${encodeURIComponent(gap.nodeId)}${play}`);
-  };
   return (
     <Card style={styles.gap}>
       <View style={styles.repHead}>
-        <SideDot side={side} />
-        <Text style={[type.caption, { flex: 1 }]}>Next gap · {total} in all</Text>
+        <SideDot side={next.side} />
+        <Text style={[type.caption, { flex: 1 }]}>Next gap · {next.total} in all</Text>
       </View>
-      <Text style={styles.gapLine}>{gapTitle((side === 'w' ? white : black)!, gap, both)}</Text>
+      <Text style={styles.gapLine}>{next.title}</Text>
       <Text style={type.callout}>
-        {gap.kind === 'reply' ? 'No answer prepared' : 'Your move is missing'} · you'd meet this in{' '}
-        {formatOneIn(Math.max(1, Math.round(1 / gap.chance)))} games
+        {next.gap.kind === 'reply' ? 'No answer prepared' : 'Your move is missing'} · you'd meet this in{' '}
+        {formatOneIn(Math.max(1, Math.round(1 / next.gap.chance)))} games
       </Text>
-      <Button title="Go to next gap" kind="secondary" icon={icons.chevron} onPress={open} />
+      <Button title="Go to next gap" kind="secondary" icon={icons.chevron} onPress={() => router.push(gapPath(next))} />
     </Card>
   );
 }
@@ -174,20 +145,10 @@ function GamesCard({ white, black }: { white?: Repertoire; black?: Repertoire })
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <Card style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={type.callout}>{label}</Text>
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
   hero: { gap: space.lg, padding: space.xl },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   emptyIcon: {
     width: 52,
     height: 52,
@@ -196,12 +157,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ringText: { color: colors.text, fontSize: 17, fontWeight: '800' },
-  ringLabel: { color: colors.muted, fontSize: 10, fontWeight: '600' },
   repHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   gap: { gap: space.sm, marginTop: space.lg },
   gapLine: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-  stats: { flexDirection: 'row', gap: space.sm },
-  stat: { flex: 1, alignItems: 'flex-start', gap: 2, paddingVertical: space.md },
-  statValue: { color: colors.text, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

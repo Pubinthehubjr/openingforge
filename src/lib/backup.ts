@@ -1,3 +1,4 @@
+import { Activity, Goals, cleanActivity, cleanGoals } from './activity';
 import { Practice, practiceFrom } from './practice';
 import { CardState, MoveNode, ROOT_ID, Repertoire, countUserMoves, newId } from './repertoire';
 
@@ -21,6 +22,9 @@ export interface BackupFile {
   repertoires: Repertoire[];
   /** Days practised. Backups made before the app counted them have none, so parseBackup works them out. */
   practice?: Practice;
+  /** Time spent, and games and puzzles added by hand. Backups from earlier versions have none. */
+  activity?: Activity;
+  goals?: Goals;
 }
 
 export interface BackupSummary {
@@ -31,8 +35,8 @@ export interface BackupSummary {
 
 export class BackupError extends Error {}
 
-export function createBackup(repertoires: Repertoire[], appVersion: string, now = Date.now(), practice?: Practice): BackupFile {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now, appVersion, repertoires, practice };
+export function createBackup(repertoires: Repertoire[], appVersion: string, now = Date.now(), practice?: Practice, activity?: Activity, goals?: Goals): BackupFile {
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now, appVersion, repertoires, practice, activity, goals };
 }
 
 export function backupToText(backup: BackupFile): string {
@@ -120,6 +124,8 @@ export function parseBackup(text: string): BackupFile {
     appVersion: isStr(data.appVersion) ? data.appVersion : '',
     repertoires,
     practice,
+    activity: cleanActivity(data.activity),
+    goals: isObject(data.goals) ? cleanGoals(data.goals) : undefined,
   };
 }
 

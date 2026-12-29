@@ -141,7 +141,8 @@ function check() {
 
   // 6. The app has a Licences screen that people can reach.
   if (!existsSync(join(root, 'src/app/licenses.tsx'))) fail('The in-app Licences screen (src/app/licenses.tsx) is missing.');
-  else if (!read('src/app/(tabs)/settings.tsx').includes("'/licenses'")) fail('The Settings tab no longer links to the Licences screen.');
+  else if (!read('src/app/settings.tsx').includes("'/licenses'")) fail('Settings no longer links to the Licences screen.');
+  else if (!read('src/components/BookGate.tsx').includes("'/settings'") || !read('src/app/(tabs)/index.tsx').includes('action={settingsAction}')) fail('Home no longer links to Settings, which has the Licences screen.');
 
   if (problems.length) {
     console.error(`Open-source licence check failed (${problems.length} problem${problems.length > 1 ? 's' : ''}):`);

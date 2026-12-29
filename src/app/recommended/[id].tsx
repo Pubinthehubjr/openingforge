@@ -8,10 +8,12 @@ import { SIDE_IDS, SIDE_NAMES } from '../../lib/groups';
 import { Plan, PlannedMove, SIZES, addRecommended, findRecommended, linesOf, planRecommended } from '../../lib/recommended';
 import { START_FEN, moveLabel } from '../../lib/repertoire';
 import { useRepertoires } from '../../lib/store';
+import { useTimed } from '../../lib/trainingService';
 import { colors, radius, space, type } from '../../theme';
 
 /** One recommended opening: choose how much of it to learn, look the lines over, and add them. */
 export default function Recommended() {
+  useTimed('repertoire');
   const { id } = useLocalSearchParams<{ id: string }>();
   const opening = findRecommended(id ?? '');
   const { get, update, loaded } = useRepertoires();

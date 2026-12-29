@@ -12,10 +12,12 @@ import { Icon, icons } from '../../components/ui';
 import { SIDE_IDS, SIDE_NAMES, findGroup, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { deleteNode, moveLabel } from '../../lib/repertoire';
 import { useRepertoires } from '../../lib/store';
+import { useTimed } from '../../lib/trainingService';
 import { colors, radius, space, type } from '../../theme';
 
 /** The opponent moves an opening's lines do not answer yet, most likely first. */
 export default function Gaps() {
+  useTimed('repertoire');
   const { id } = useLocalSearchParams<{ id: string }>();
   const { get, update, repertoires } = useRepertoires();
   const key = parseKey(id ?? '');

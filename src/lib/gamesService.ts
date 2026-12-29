@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { ScanResult, scanGames } from './gameScan';
-import { LichessError, PlayedGame, fetchGames } from './lichess';
+import { LichessError, PlayedGame, fetchGames, fetchPuzzles } from './lichess';
 import { useRepertoires } from './store';
 
 /**
@@ -20,6 +20,8 @@ interface Saved {
   bullet: boolean;
   games: PlayedGame[];
   checkedAt: number | null;
+  /** Puzzles done on Lichess, by date. */
+  puzzles: Record<string, number>;
 }
 
 export interface GamesState extends Saved {
@@ -29,7 +31,7 @@ export interface GamesState extends Saved {
   error: string | null;
 }
 
-const EMPTY: Saved = { username: null, bullet: false, games: [], checkedAt: null };
+const EMPTY: Saved = { username: null, bullet: false, games: [], checkedAt: null, puzzles: {} };
 let state: GamesState = { ...EMPTY, loaded: false, checking: null, error: null };
 const listeners = new Set<() => void>();
 
@@ -39,8 +41,8 @@ function set(change: Partial<GamesState>) {
 }
 
 function save() {
-  const { username, bullet, games, checkedAt } = state;
-  const saved: Saved = { username, bullet, games, checkedAt };
+  const { username, bullet, games, checkedAt, puzzles } = state;
+  const saved: Saved = { username, bullet, games, checkedAt, puzzles };
   void AsyncStorage.setItem(KEY, JSON.stringify(saved)).catch((e) => console.warn('Could not save games', e));
 }
 
@@ -73,9 +75,12 @@ export async function checkGames(quiet = false): Promise<void> {
       if (mine === current && (done % 5 === 0 || done === total)) set({ checking: { done, total } });
     });
     if (mine !== current) return;
+    // One request at a time, as Lichess asks.
+    const puzzles = await fetchPuzzles(username);
+    if (mine !== current) return;
     const known = new Set(fresh.map((g) => g.id));
     const all = [...fresh, ...games.filter((g) => !known.has(g.id))].sort((a, b) => b.playedAt - a.playedAt);
-    set({ games: all.slice(0, MAX_GAMES), checkedAt: Date.now(), checking: null });
+    set({ games: all.slice(0, MAX_GAMES), checkedAt: Date.now(), checking: null, puzzles: { ...state.puzzles, ...puzzles } });
     save();
   } catch (e) {
     if (mine !== current) return;
@@ -111,6 +116,11 @@ export function useScan(): ScanResult | null {
   const { games, checkedAt } = useGames();
   const { repertoires } = useRepertoires();
   return useMemo(() => (checkedAt ? scanGames(repertoires, games) : null), [repertoires, games, checkedAt]);
+}
+
+/** Looks for new games quietly, unless that was done in the last few minutes. */
+export function refreshGames(): void {
+  if (state.loaded && Date.now() - (state.checkedAt ?? 0) > 5 * 60_000) void checkGames(true);
 }
 
 /** Mounted once in the app: looks for new games when the app opens or comes back. */

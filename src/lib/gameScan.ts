@@ -38,6 +38,8 @@ export interface ScanResult {
   followed: number;
   /** Games on a side with no lines yet. */
   skipped: number;
+  /** For each compared game, newest first, how many moves it followed the lines. */
+  followedFor: number[];
 }
 
 type Index = Map<string, string[]>;
@@ -71,7 +73,7 @@ function leaveGame(rep: Repertoire, index: Index, game: PlayedGame): { by: LeftB
 
 export function scanGames(reps: Repertoire[], games: PlayedGame[]): ScanResult {
   const found = new Map<string, Departure>();
-  const result: ScanResult = { departures: [], compared: 0, followed: 0, skipped: 0 };
+  const result: ScanResult = { departures: [], compared: 0, followed: 0, skipped: 0, followedFor: [] };
   const sides = new Map<Side, { rep: Repertoire; index: Index }>();
   for (const rep of reps) if (rep.nodes[ROOT_ID].children.length > 0) sides.set(rep.side, { rep, index: indexPositions(rep) });
 
@@ -84,6 +86,7 @@ export function scanGames(reps: Repertoire[], games: PlayedGame[]): ScanResult {
     result.compared++;
     const { rep, index } = s;
     const { by, ply, nodes } = leaveGame(rep, index, game);
+    result.followedFor.push(Math.ceil(ply / 2));
     if (by !== 'you') result.followed++;
     if (by === 'end') continue;
     const uci = game.ucis[ply];
@@ -111,6 +114,20 @@ export function scanGames(reps: Repertoire[], games: PlayedGame[]): ScanResult {
     (a, b) => b.games.length - a.games.length || b.games[0].playedAt - a.games[0].playedAt,
   );
   return result;
+}
+
+/** How many games each average is over. */
+export const FOLLOW_GAMES = 20;
+
+/**
+ * For how many moves recent games followed the lines, on average, and the same for the games before those.
+ * Null until there are enough games to mean something.
+ */
+export function followedMoves(scan: ScanResult | null): { now: number; before: number | null } | null {
+  if (!scan || scan.followedFor.length < FOLLOW_GAMES) return null;
+  const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+  const before = scan.followedFor.slice(FOLLOW_GAMES, 2 * FOLLOW_GAMES);
+  return { now: average(scan.followedFor.slice(0, FOLLOW_GAMES)), before: before.length === FOLLOW_GAMES ? average(before) : null };
 }
 
 /** True once a prepared move has been practised since the last game that missed it. */

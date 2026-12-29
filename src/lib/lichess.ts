@@ -19,6 +19,8 @@ export interface PlayedGame {
   speed: string;
   /** Epoch ms when the game started. */
   playedAt: number;
+  /** How long it lasted. Games saved by earlier versions of the app don't have it. */
+  seconds?: number;
   result: 'win' | 'draw' | 'loss';
   /** The first MAX_PLIES moves. */
   sans: string[];
@@ -58,6 +60,7 @@ export function parseGame(line: string, username: string): PlayedGame | null {
     variant?: string;
     speed?: string;
     createdAt?: number;
+    lastMoveAt?: number;
     winner?: 'white' | 'black';
     initialFen?: string;
     moves?: string;
@@ -90,6 +93,7 @@ export function parseGame(line: string, username: string): PlayedGame | null {
     opponent: other?.user?.name ?? (other?.aiLevel ? `Stockfish level ${other.aiLevel}` : 'Anonymous'),
     speed: g.speed ?? '',
     playedAt: g.createdAt,
+    seconds: g.lastMoveAt && g.lastMoveAt > g.createdAt ? Math.round((g.lastMoveAt - g.createdAt) / 1000) : undefined,
     result: !g.winner ? 'draw' : (g.winner === 'white') === (side === 'w') ? 'win' : 'loss',
     sans,
     ucis,
@@ -137,4 +141,34 @@ export async function fetchGames(
     await new Promise((r) => setTimeout(r, 0));
   }
   return games;
+}
+
+/** Reads Lichess's summary of a player's days: how many puzzles they did on each, by date. */
+export function parsePuzzles(data: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!Array.isArray(data)) return out;
+  for (const d of data as { interval?: { start?: number }; puzzles?: { score?: { win?: number; loss?: number; draw?: number } } }[]) {
+    const score = d?.puzzles?.score;
+    if (!score || !d.interval?.start) continue;
+    // Lichess's days start at midnight UTC, so the date is read in UTC too.
+    out[new Date(d.interval.start).toISOString().slice(0, 10)] = (score.win ?? 0) + (score.loss ?? 0) + (score.draw ?? 0);
+  }
+  return out;
+}
+
+/** Puzzles done on recent days. They are extra, so an error only means none are found. */
+export async function fetchPuzzles(username: string, get: typeof fetch = fetch): Promise<Record<string, number>> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 20_000);
+  try {
+    const res = await get(`https://lichess.org/api/user/${encodeURIComponent(username)}/activity`, {
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      signal: stop.signal,
+    });
+    return res.ok ? parsePuzzles(await res.json()) : {};
+  } catch {
+    return {};
+  } finally {
+    clearTimeout(timer);
+  }
 }

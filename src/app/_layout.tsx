@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { EngineProvider } from '../engine/EngineProvider';
+import { noteTouch } from '../lib/trainingService';
 import { GamesSync } from '../lib/gamesService';
 import { PracticeSync } from '../lib/practiceService';
 import { ReminderSync } from '../lib/reminderService';
@@ -21,29 +23,32 @@ export default function RootLayout() {
         <GamesSync />
         <EngineProvider>
           <StatusBar style="light" />
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.bg },
-              headerShadowVisible: false,
-              headerTintColor: colors.accent,
-              headerTitleStyle: { color: colors.text, fontWeight: '600' },
-              headerBackButtonDisplayMode: 'minimal',
-              contentStyle: { backgroundColor: colors.bg },
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
-            <Stack.Screen name="rep/[id]" options={{ title: 'Repertoire' }} />
-            <Stack.Screen name="drill/[id]" options={{ title: 'Drill' }} />
-            <Stack.Screen name="recommended/[id]" options={{ title: 'Recommended opening' }} />
-            <Stack.Screen name="gaps/[id]" options={{ title: 'Gaps' }} />
-            <Stack.Screen name="mistakes" options={{ title: 'Mistake check' }} />
-            <Stack.Screen name="games" options={{ title: 'Your games' }} />
-            <Stack.Screen name="backup" options={{ title: 'Backup and restore' }} />
-            <Stack.Screen name="board-colours" options={{ title: 'Board colours' }} />
-            <Stack.Screen name="feedback" options={{ title: 'Send feedback' }} />
-            <Stack.Screen name="book" options={{ title: 'Opening book' }} />
-            <Stack.Screen name="licenses" options={{ title: 'About and licences' }} />
-          </Stack>
+          <View style={{ flex: 1 }} onTouchStart={noteTouch}>
+            <Stack
+              screenOptions={{
+                headerStyle: { backgroundColor: colors.bg },
+                headerShadowVisible: false,
+                headerTintColor: colors.accent,
+                headerTitleStyle: { color: colors.text, fontWeight: '600' },
+                headerBackButtonDisplayMode: 'minimal',
+                contentStyle: { backgroundColor: colors.bg },
+              }}
+            >
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
+              <Stack.Screen name="rep/[id]" options={{ title: 'Repertoire' }} />
+              <Stack.Screen name="drill/[id]" options={{ title: 'Drill' }} />
+              <Stack.Screen name="recommended/[id]" options={{ title: 'Recommended opening' }} />
+              <Stack.Screen name="gaps/[id]" options={{ title: 'Gaps' }} />
+              <Stack.Screen name="mistakes" options={{ title: 'Mistake check' }} />
+              <Stack.Screen name="games" options={{ title: 'Your games' }} />
+              <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+              <Stack.Screen name="backup" options={{ title: 'Backup and restore' }} />
+              <Stack.Screen name="board-colours" options={{ title: 'Board colours' }} />
+              <Stack.Screen name="feedback" options={{ title: 'Send feedback' }} />
+              <Stack.Screen name="book" options={{ title: 'Opening book' }} />
+              <Stack.Screen name="licenses" options={{ title: 'About and licences' }} />
+            </Stack>
+          </View>
         </EngineProvider>
       </RepertoireStoreProvider>
     </SafeAreaProvider>
