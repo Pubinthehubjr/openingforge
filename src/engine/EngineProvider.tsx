@@ -216,7 +216,7 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
   );
 
   const evaluate = useCallback<EngineValue['evaluate']>(
-    (fen, { depth, only }) =>
+    (fen, { depth, only, moves = 1 }) =>
       new Promise((resolve, reject) => {
         replace();
         const id = ++reqId.current;
@@ -238,11 +238,18 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
             settlePending.current = null;
             const top = a.lines[0];
             const best = a.bestmove ?? top?.pvUci[0];
-            if (top && best) resolve({ cp: top.cp, mate: top.mate, best, line: top.pvSan });
-            else reject(new Error('The engine gave no verdict'));
+            if (top && best) {
+              resolve({
+                cp: top.cp,
+                mate: top.mate,
+                best,
+                line: top.pvSan,
+                top: moves > 1 ? a.lines.filter((l) => l.pvUci[0]).map((l) => ({ uci: l.pvUci[0], cp: l.cp, mate: l.mate })) : undefined,
+              });
+            } else reject(new Error('The engine gave no verdict'));
           },
         };
-        const cmd = { type: 'analyze', id, fen, depth, multipv: 1, movetime: EVALUATE_MS, only };
+        const cmd = { type: 'analyze', id, fen, depth, multipv: moves, movetime: EVALUATE_MS, only };
         inject(`window.__cmd(${JSON.stringify(cmd)})`);
       }),
     [inject, replace],

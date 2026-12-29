@@ -1,16 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { withBook } from '../../components/BookGate';
 import { AddLineSheet } from '../../components/AddLineSheet';
-import { Button, Card, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
+import { Button, Card, Icon, IconName, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
 import { countUserMoves } from '../../lib/repertoire';
 import { TrainRow, learnedCount, trainRows, trainedLabel } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
-import { colors, space, type } from '../../theme';
+import { colors, radius, space, type } from '../../theme';
 
-/** Every opening, the longest untrained first. Tap one to drill it. */
+/** Every opening, the longest untrained first. Tap one to drill it, or punish the blunders people make in it. */
 export default withBook('Drill', DrillTab);
 
 function DrillTab() {
@@ -49,24 +49,40 @@ function OpeningRow({ row, now }: { row: TrainRow; now: number }) {
   const { view, key, title } = row.opening;
   const total = countUserMoves(view);
   const lines = row.opening.group.leaves.length;
+  const drill = () => router.push(`/drill/${encodeURIComponent(key)}`);
   return (
-    <Card onPress={() => router.push(`/drill/${encodeURIComponent(key)}`)} style={styles.row}>
-      <SideDot side={view.side} />
-      <View style={{ flex: 1, gap: 6 }}>
-        <Text style={type.headline} numberOfLines={2}>
-          {title}
-        </Text>
-        <ProgressBar value={total === 0 ? 0 : learnedCount(view) / total} />
-        <Text style={[styles.small, row.due > 0 && { color: colors.accent, fontWeight: '600' }]}>
-          {row.due > 0 ? `${row.due} of ${lines}` : lines} {lines === 1 ? 'line' : 'lines'}
-          {row.due > 0 ? ' due' : ', none due'}
-        </Text>
+    <Card onPress={drill} style={{ gap: space.md }}>
+      <View style={styles.row}>
+        <SideDot side={view.side} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={type.headline} numberOfLines={2}>
+            {title}
+          </Text>
+          <ProgressBar value={total === 0 ? 0 : learnedCount(view) / total} />
+          <Text style={[styles.small, row.due > 0 && { color: colors.accent, fontWeight: '600' }]}>
+            {row.due > 0 ? `${row.due} of ${lines}` : lines} {lines === 1 ? 'line' : 'lines'}
+            {row.due > 0 ? ' due' : ', none due'}
+          </Text>
+        </View>
+        <View style={styles.last}>
+          <Text style={styles.small}>Last trained</Text>
+          <Text style={styles.when}>{trainedLabel(row.lastTrained, now)}</Text>
+        </View>
       </View>
-      <View style={styles.last}>
-        <Text style={styles.small}>Last trained</Text>
-        <Text style={styles.when}>{trainedLabel(row.lastTrained, now)}</Text>
+      <View style={styles.actions}>
+        <Action title="Drill" icon={icons.train} label={`Drill ${title}`} onPress={drill} />
+        <Action title="Punish" icon={icons.punish} label={`Punish blunders in ${title}`} onPress={() => router.push(`/punish/${encodeURIComponent(key)}`)} />
       </View>
     </Card>
+  );
+}
+
+function Action({ title, icon, label, onPress }: { title: string; icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.action, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={14} color={colors.accent} />
+      <Text style={styles.actionText}>{title}</Text>
+    </Pressable>
   );
 }
 
@@ -74,6 +90,18 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  actions: { flexDirection: 'row', gap: space.sm },
+  action: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.cardAlt,
+  },
+  actionText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   small: { color: colors.muted, fontSize: 12 },
   last: { alignItems: 'flex-end', gap: 3, minWidth: 84 },
   when: { color: colors.text, fontSize: 14, fontWeight: '600' },

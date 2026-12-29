@@ -27,10 +27,15 @@ export interface Verdict {
   /** The move it would play, and how it expects play to go on. */
   best: string;
   line: string[];
+  /** The best few moves with their scores, best first, if more than one was asked for. */
+  top?: { uci: string; cp?: number; mate?: number }[];
 }
 
-/** Searches a position; with `only`, considers just that move. Null if another search took over. */
-export type Evaluate = (fen: string, opts: { depth: number; only?: string }) => Promise<Verdict | null>;
+/**
+ * Searches a position; with `only`, considers just that move, and with `moves`, scores that many of the best.
+ * Null if another search took over.
+ */
+export type Evaluate = (fen: string, opts: { depth: number; only?: string; moves?: number }) => Promise<Verdict | null>;
 
 export interface Check {
   /** The user's winning chances, 0 to 100, with the best move and with their own. */

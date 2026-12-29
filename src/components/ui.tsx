@@ -35,6 +35,7 @@ export const icons = {
   clock: { ios: 'clock.fill', android: 'schedule' },
   games: { ios: 'magnifyingglass', android: 'search' },
   complete: { ios: 'wand.and.stars', android: 'auto_awesome' },
+  punish: { ios: 'hammer.fill', android: 'gavel' },
   streak: { ios: 'flame.fill', android: 'local_fire_department' },
   palette: { ios: 'paintpalette.fill', android: 'palette' },
   sound: { ios: 'speaker.wave.2.fill', android: 'volume_up' },
