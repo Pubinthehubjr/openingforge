@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatOneIn } from '../../book/bookView';
-import { play } from '../../book/blunders';
+import { play, stepsTo } from '../../book/blunders';
 import { recordPunish, usePunishRound } from '../../book/punishService';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { LockableScrollView } from '../../components/ScrollLock';
@@ -13,14 +13,15 @@ import { Button, Card, ProgressBar } from '../../components/ui';
 import { SIDE_IDS, findGroup, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { recordPractice } from '../../lib/practiceService';
 import { Puzzle } from '../../lib/punishRound';
-import { MoveInput, Repertoire, START_FEN, moveLabel, pathTo } from '../../lib/repertoire';
+import { MoveInput, Repertoire, START_FEN, moveLabel } from '../../lib/repertoire';
 import { playSound } from '../../lib/sounds';
 import { useRepertoires } from '../../lib/store';
 import { useTimed } from '../../lib/trainingService';
 import { colors, space, type } from '../../theme';
 
-/** How many moves before the blunder to start from, to show where it comes. */
+/** How many moves before the blunder to start from, to show where it comes: more if they go past the user's lines. */
 const LEAD_IN = 4;
+const MAX_LEAD_IN = 10;
 
 /** Blunders people really make in one opening: the computer plays them, and the user punishes them. */
 export default function Punish() {
@@ -96,11 +97,13 @@ function PuzzleView({ puzzle, rep, index, count, searching, onNext }: {
   const { width } = useWindowDimensions();
   // The moves up to and including the blunder, each with the position after it.
   const steps = useMemo(() => {
-    const path = pathTo(rep, puzzle.nodeId).map((n) => ({ san: n.san, uci: n.uci, fen: n.fen }));
     const san = new Chess(puzzle.fen).move({ from: puzzle.uci.slice(0, 2), to: puzzle.uci.slice(2, 4), promotion: puzzle.uci[4] }).san;
-    return [...path, { san, uci: puzzle.uci, fen: play(puzzle.fen, puzzle.uci)! }];
-  }, [rep, puzzle]);
-  const [pos, setPos] = useState(Math.max(0, steps.length - 1 - LEAD_IN));
+    return [...stepsTo(puzzle.after), { san, uci: puzzle.uci, fen: play(puzzle.fen, puzzle.uci)!, saved: false }];
+  }, [puzzle]);
+  const [pos, setPos] = useState(() => {
+    const known = steps.filter((s) => s.saved).length;
+    return Math.max(0, steps.length - 1 - MAX_LEAD_IN, Math.min(known, steps.length - 1 - LEAD_IN));
+  });
   const [wrong, setWrong] = useState<string | null>(null);
   const [slipped, setSlipped] = useState(false);
   const [help, setHelp] = useState<null | 'hint' | 'answer'>(null);

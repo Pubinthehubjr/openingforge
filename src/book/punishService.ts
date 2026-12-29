@@ -50,6 +50,9 @@ const MIN_HINT = 0.01;
 /** Give up on finding more after this many moves in one go. */
 const MAX_SEARCH = 150;
 
+/** The moves to check in each opening, until the repertoire's moves change. */
+const remembered = new WeakMap<Repertoire['nodes'], Map<string, Suspect[]>>();
+
 const known = (s: Suspect): Puzzle | null => {
   const c = state.checked[s.key];
   return c ? { ...s, ...c } : null;
@@ -87,8 +90,11 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
       const timer = setTimeout(async () => {
         const book = getBook();
         if (!book) return;
-        const all = suspects(rep, (fen) => book.movesFromFen(fen), group);
-        const mine = all.flatMap((s) => known(s) ?? []).filter((p) => staysIn(rep, p, group));
+        const all = remembered.get(rep.nodes)?.get(group.name) ?? (await suspects(rep, (fen) => book.movesFromFen(fen), group, () => new Promise((r) => setTimeout(r, 0))));
+        if (!remembered.has(rep.nodes)) remembered.set(rep.nodes, new Map());
+        remembered.get(rep.nodes)!.set(group.name, all);
+        if (!live) return;
+        const mine = all.flatMap((s) => known(s) ?? []).filter((p) => staysIn(p, group));
         const add = (more: Puzzle[]) => {
           round.current = extend(round.current, more);
           setPuzzles(round.current);
@@ -102,7 +108,7 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
             let tried = 0;
             for (const s of all) {
               if (round.current.length >= ROUND || tried >= MAX_SEARCH || s.hint < MIN_HINT) break;
-              if (state.checked[s.key] !== undefined || !staysIn(rep, s, group)) continue;
+              if (state.checked[s.key] !== undefined || !staysIn(s, group)) continue;
               tried++;
               asking = true;
               const found = await punish(ask, s);

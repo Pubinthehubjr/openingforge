@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import type { BookMove } from '../src/book/appBook';
-import { Suspect, play, punish, staysIn, suspects } from '../src/book/blunders';
+import { Suspect, play, punish, staysIn, stepsTo, suspects } from '../src/book/blunders';
 import { emptySide, findGroup } from '../src/lib/groups';
 import type { Evaluate, Verdict } from '../src/lib/mistakes';
 import { PunishRecords, Puzzle, ROUND, again, extend, fresh, record } from '../src/lib/punishRound';
@@ -42,19 +42,51 @@ const BOOK = new Map([
 ]);
 const lookup = (fen: string) => BOOK.get(fen);
 
-test('suspects are unprepared moves with enough games, those that scored worst for the opponent first', () => {
-  const all = suspects(rep, lookup, italian);
+test('suspects are unprepared moves with enough games, those that scored worst for the opponent first', async () => {
+  const all = await suspects(rep, lookup, italian);
   assert.deepEqual(all.map((s) => s.uci), ['g7g5', 'h7h6', 'c6d4']);
   assert.ok(all[1].hint > all[2].hint);
   assert.equal(all[1].games, 1000);
 });
 
-test('moves that leave the opening are not used for it', () => {
-  const all = suspects(rep, lookup, italian);
-  assert.deepEqual(all.filter((s) => staysIn(rep, s, italian)).map((s) => s.uci), ['h7h6', 'c6d4']);
+test('moves that leave the opening are not used for it', async () => {
+  const all = await suspects(rep, lookup, italian);
+  assert.deepEqual(all.filter((s) => staysIn(s, italian)).map((s) => s.uci), ['h7h6', 'c6d4']);
 });
 
-const suspect: Suspect = { key: 'k', side: 'w', nodeId: 'x', fen: AT, uci: 'h7h6', games: 100, share: 0.1, hint: 0.1 };
+test('it carries on past the saved lines, with the reply people play and the move the user would', async () => {
+  const deep = new Map([
+    ...BOOK,
+    [fenAfter('e4 e5 Nf3'), [move('b8c6', 5000, 0, 5000)]],
+    // After 3...h6, which the user has no answer to: 2000+ players choose d4, so the search goes on from there.
+    [fenAfter('e4 e5 Nf3 Nc6 Bc4 h6'), [move('d2d4', 600, 0, 300), move('e1g1', 100, 0, 100)]],
+    [fenAfter('e4 e5 Nf3 Nc6 Bc4 h6 d4'), [move('e5d4', 500, 0, 400), move('a7a6', 90, 0, 10)]],
+    // And past the end of a saved line, where the opponent is to move.
+    [fenAfter('e4 e5 Nf3 Nc6 Bc4 Nf6 d3'), [move('f8e7', 500, 0, 500), move('f6e4', 95, 0, 5)]],
+  ]);
+  const all = (await suspects(rep, (fen) => deep.get(fen), italian)).filter((s) => staysIn(s, italian));
+  const line = (uci: string) => stepsTo(all.find((s) => s.uci === uci)!.after);
+  assert.equal(line('a7a6').map((s) => s.san).join(' '), 'e4 e5 Nf3 Nc6 Bc4 h6 d4');
+  assert.deepEqual(line('a7a6').map((s) => s.saved), [true, true, true, true, true, false, false]);
+  assert.equal(line('f6e4').map((s) => s.san).join(' '), 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3');
+});
+
+test('past the saved lines, the user keeps to their opening and to their own saved answers', async () => {
+  const both = build('w', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3', 'e4 c5 Nf3 d6 d4');
+  const group = findGroup(both, 'Italian Game')!;
+  const book = new Map([
+    [fenAfter('e4'), [move('e7e5', 500, 0, 500), move('c7c5', 500, 0, 500)]],
+    [fenAfter('e4 e5'), [move('g1f3', 900, 0, 100)]],
+    [fenAfter('e4 e5 Nf3'), [move('b8c6', 500, 0, 400), move('d7d6', 300, 0, 200)]],
+    [fenAfter('e4 e5 Nf3 d6'), [move('d2d4', 300, 0, 200)]],
+    [fenAfter('e4 e5 Nf3 d6 d4'), [move('g7g5', 90, 0, 10)]],
+    [fenAfter('e4 c5 Nf3 d6 d4'), [move('g7g5', 90, 0, 10)]],
+  ]);
+  const all = await suspects(both, (fen) => book.get(fen), group);
+  assert.ok(!all.some((s) => s.uci === 'g7g5'), 'neither the Philidor nor the Sicilian belongs here');
+});
+
+const suspect: Suspect = { key: 'k', side: 'w', after: null, fen: AT, uci: 'h7h6', games: 100, share: 0.1, hint: 0.1 };
 /** An engine that gives these scores before and after the move. */
 const engine = (before: number, after: number, others: number[] = []): Evaluate => async (fen, { moves }) => {
   const cp = fen === AT ? before : after;
