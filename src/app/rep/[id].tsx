@@ -20,7 +20,7 @@ import { AutocompleteCard } from '../../components/AutocompleteCard';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { BookPanel } from '../../components/BookPanel';
 import { LockableScrollView } from '../../components/ScrollLock';
-import { Button, Icon, IconName, icons } from '../../components/ui';
+import { Button, HelpButton, Icon, IconName, icons } from '../../components/ui';
 import { EvalBar } from '../../components/EvalBar';
 import { EnginePanel } from '../../components/EnginePanel';
 import { MoveTree } from '../../components/MoveTree';
@@ -241,15 +241,18 @@ export default function RepertoireEditor() {
         options={{
           title: name ? openingTitle(name, rep.side, both) : all ? `All ${SIDE_NAMES[rep.side]} lines` : `New ${SIDE_NAMES[rep.side]} line`,
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: unsaved === 0 || completing }}
-              disabled={unsaved === 0 || completing}
-              onPress={save}
-              hitSlop={8}
-            >
-              <Text style={[styles.save, (unsaved === 0 || completing) && { color: colors.faint }]}>Save</Text>
-            </Pressable>
+            <View style={styles.header}>
+              <HelpButton page="rep/[id]" />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: unsaved === 0 || completing }}
+                disabled={unsaved === 0 || completing}
+                onPress={save}
+                hitSlop={8}
+              >
+                <Text style={[styles.save, (unsaved === 0 || completing) && { color: colors.faint }]}>Save</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -468,6 +471,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   opening: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 8, marginHorizontal: 12 },
   controls: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8, paddingHorizontal: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   ctrl: { backgroundColor: colors.card, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 16 },
   section: { marginHorizontal: 12, marginTop: 10 },
   card: { backgroundColor: colors.card, borderRadius: 10, padding: 12 },

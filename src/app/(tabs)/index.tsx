@@ -40,7 +40,7 @@ function Home() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle title="Home" subtitle={today()} action={settingsAction} />
+        <ScreenTitle title="Home" subtitle={today()} help="index" action={settingsAction} />
 
         {!loaded ? null : summary.total === 0 ? (
           <Card style={styles.hero}>

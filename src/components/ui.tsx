@@ -2,9 +2,10 @@
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
-import React from 'react';
-import { ActivityIndicator, ColorValue, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, ColorValue, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { HelpPage, helpFor } from '../lib/help';
 import { colors, radius, space, type } from '../theme';
 
 export interface IconName {
@@ -14,6 +15,7 @@ export interface IconName {
 
 /** Common icons, as an Apple SF Symbol and the matching Google Material Symbol. */
 export const icons = {
+  help: { ios: 'questionmark.circle', android: 'help' },
   home: { ios: 'house.fill', android: 'home' },
   train: { ios: 'bolt.fill', android: 'bolt' },
   repertoires: { ios: 'books.vertical.fill', android: 'library_books' },
@@ -101,8 +103,10 @@ export function Card({ children, style, onPress, onLongPress }: {
 }
 
 /** Large screen title, as on iOS, with an optional round action button on the right. */
-export function ScreenTitle({ title, subtitle, action }: {
+export function ScreenTitle({ title, subtitle, action, help }: {
   title: string;
+  /** The page whose explainer to offer. */
+  help?: HelpPage;
   subtitle?: string;
   /** `quiet` is for a button that is not what the screen is about, such as Settings. */
   action?: { icon: IconName; label: string; onPress: () => void; quiet?: boolean };
@@ -113,6 +117,7 @@ export function ScreenTitle({ title, subtitle, action }: {
         <Text style={type.largeTitle}>{title}</Text>
         {subtitle ? <Text style={[type.callout, { marginTop: 2 }]}>{subtitle}</Text> : null}
       </View>
+      {help ? <HelpButton page={help} style={action && { marginRight: space.lg }} /> : null}
       {action ? (
         <Pressable
           accessibilityRole="button"
@@ -125,6 +130,38 @@ export function ScreenTitle({ title, subtitle, action }: {
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+/** Opens a short explainer of the page it is on. Nothing if there is none. */
+export function HelpButton({ page, style }: { page: string; style?: StyleProp<ViewStyle> }) {
+  const [open, setOpen] = useState(false);
+  const topic = helpFor(page);
+  if (!topic) return null;
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Help: ${topic.title}`} onPress={() => setOpen(true)} hitSlop={10} style={style}>
+        <Icon name={icons.help} size={24} color={colors.muted} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <View style={styles.helpBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
+          <View style={styles.help}>
+            <Text style={type.title}>{topic.title}</Text>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.md }}>
+              {topic.points.map((p) => (
+                <View key={p} style={styles.helpPoint}>
+                  <View style={styles.helpDot} />
+                  <Text style={[type.body, { flex: 1 }]}>{p}</Text>
+                </View>
+              ))}
+            </ScrollView>
+            <Button title="Got it" onPress={close} />
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -269,6 +306,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  helpBackdrop: { flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: 'rgba(0,0,0,0.6)' },
+  help: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.xl, gap: space.lg, maxHeight: '80%', width: '100%', maxWidth: 480, alignSelf: 'center' },
+  helpPoint: { flexDirection: 'row', gap: space.md },
+  helpDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 8 },
   sectionLabel: { marginTop: space.xl, marginBottom: space.sm, marginLeft: space.xs },
   barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.cardAlt, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },

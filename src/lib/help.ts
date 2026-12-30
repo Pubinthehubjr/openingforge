@@ -1,0 +1,173 @@
+/** The explainer for each page, opened by its help icon: a few short points, each on what to do or what something means. */
+
+export interface HelpTopic {
+  title: string;
+  points: string[];
+}
+
+/** By route, as Expo Router names it. */
+export const HELP = {
+  index: {
+    title: 'Home',
+    points: [
+      "Today's plan picks up to three things to do in the time you choose. Tasks tick themselves off as you do them.",
+      'Trouble spots are moves you keep missing in drills.',
+      'A gap is a common reply you have no answer to yet.',
+      'The gear opens Settings.',
+    ],
+  },
+  train: {
+    title: 'Drill',
+    points: [
+      'Tap an opening to drill its lines from memory. Each move comes back just before you would forget it.',
+      'Punish plays mistakes that real people make in that opening, for you to punish.',
+      'The openings you have left the longest are at the top.',
+    ],
+  },
+  repertoires: {
+    title: 'Repertoires',
+    points: [
+      'Tap an opening to see or change its lines. Swipe it left to remove it.',
+      'Tap + to add a line of your own, or pick a recommended opening further down.',
+      'Gaps shows common replies you have no answer to.',
+      'The mistake check has Stockfish look over your moves.',
+    ],
+  },
+  spar: {
+    title: 'Play',
+    points: [
+      'Play a game that starts in one of your openings.',
+      'While you are in your lines, the opponent plays what real people play. After that it is Stockfish, at the strength you choose.',
+      'Afterwards you can review where you left your lines and what went wrong.',
+    ],
+  },
+  game: {
+    title: 'Playing a game',
+    points: [
+      'Play your moves as you would in a real game. The opponent answers by itself.',
+      'Below the board you can see whether you are still in your lines.',
+      'When it ends, review it to see where you left your lines and any mistakes.',
+    ],
+  },
+  review: {
+    title: 'Game review',
+    points: [
+      'Step through the game with the arrows, or go straight to a moment that mattered.',
+      'Red arrows are what you played. Green ones are what you had prepared, or what Stockfish prefers.',
+      'Drill this practises the move you missed.',
+    ],
+  },
+  progress: {
+    title: 'Progress',
+    points: [
+      'Time in the app is counted for you, and stops when you put the phone down.',
+      'Add your Lichess username to count those games and puzzles too. Tap + to add any others.',
+      'A streak is days in a row with at least one line drilled.',
+    ],
+  },
+  'rep/[id]': {
+    title: 'Editing lines',
+    points: [
+      'Play moves on the board, then tap Save. Green arrows are moves you have saved.',
+      'The opening book shows what people play here. Tap a move to play it.',
+      'Autocomplete carries the line on for you, against the most common replies.',
+      'Turn Stockfish on to see how good a position is.',
+      'Tap any move in the list to jump to it.',
+    ],
+  },
+  'drill/[id]': {
+    title: 'Drilling',
+    points: [
+      "Play your move from memory. The opponent's moves are played for you.",
+      'Hint shows which piece to move, and Show answer shows the move. Either way, the move comes back sooner.',
+      'Once a line is finished, Analyse opens a board with Stockfish.',
+    ],
+  },
+  'punish/[id]': {
+    title: 'Punish',
+    points: [
+      'The computer plays a blunder that real people make in this opening. Find the move that punishes it.',
+      'Any good move counts. If there is an even better one, you will be shown it.',
+      'Some blunders come after your saved lines end, so you may see moves you have not learned.',
+      'Tap Analyse afterwards to see why it was a blunder.',
+    ],
+  },
+  analyse: {
+    title: 'Analyse',
+    points: [
+      'Play any move for either side. Nothing here is saved.',
+      'The bar shows who is better. +1.00 means White is ahead by about a pawn, and -1.00 means Black is.',
+      "Stockfish's best moves are listed first. Tap one to play it.",
+      'Use the arrows, or tap a move in the list, to step through.',
+    ],
+  },
+  'recommended/[id]': {
+    title: 'Recommended openings',
+    points: [
+      'A ready-made set of lines, built from what people play and checked by Stockfish.',
+      'Essentials covers the most common replies. Full and Deep add rarer ones.',
+      'Moves you have already saved are kept.',
+    ],
+  },
+  'gaps/[id]': {
+    title: 'Gaps',
+    points: [
+      'These are replies you may well meet but have no answer to, most common first.',
+      'Add saves the suggested move. Tap the gap itself to choose your own.',
+    ],
+  },
+  mistakes: {
+    title: 'Mistake check',
+    points: [
+      'Stockfish checks the moves you have saved and lists the doubtful ones, worst first.',
+      'Remove deletes a move and what follows it. Keep stops it being flagged.',
+      'Gambits are often marked Risky. That is fine if you like playing them.',
+    ],
+  },
+  games: {
+    title: 'Your games',
+    points: [
+      'See where your recent Lichess games left your lines.',
+      'Drill the moves you missed, and add answers to replies you were not ready for.',
+      'It only needs your username, never a password.',
+    ],
+  },
+  settings: {
+    title: 'Settings',
+    points: [
+      'Back up now and then: your lines are only on this phone.',
+      'The daily reminder comes on days when you have lines to review.',
+    ],
+  },
+  backup: {
+    title: 'Backup and restore',
+    points: [
+      'A backup is a file with your lines, drill progress and training record. Keep it somewhere safe, away from this phone.',
+      "Add to what's here keeps your current lines. Replace everything swaps them for the backup's.",
+      'You can undo your last restore.',
+    ],
+  },
+  'board-colours': {
+    title: 'Board colours',
+    points: ['Tap a set of colours to use it on every board.'],
+  },
+  feedback: {
+    title: 'Send feedback',
+    points: ['Say what you were doing, what you expected and what happened instead.'],
+  },
+  book: {
+    title: 'Opening book',
+    points: [
+      'The book holds what people played in millions of Lichess games. The app needs it to suggest moves and find gaps.',
+      'Once downloaded, it works without the internet.',
+    ],
+  },
+  licenses: {
+    title: 'About and licences',
+    points: ['OpeningForge is open source. This page lists the software it is built with, and links to its source code.'],
+  },
+} satisfies Record<string, HelpTopic>;
+
+export type HelpPage = keyof typeof HELP;
+
+export const helpFor = (page: string): HelpTopic | undefined => (HELP as Record<string, HelpTopic>)[page];

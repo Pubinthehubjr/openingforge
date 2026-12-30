@@ -9,6 +9,7 @@ import { GamesSync } from '../lib/gamesService';
 import { PracticeSync } from '../lib/practiceService';
 import { ReminderSync } from '../lib/reminderService';
 import { RepertoireStoreProvider } from '../lib/store';
+import { HelpButton } from '../components/ui';
 import { colors } from '../theme';
 
 /** Expo Router shows this when any screen breaks. */
@@ -25,14 +26,15 @@ export default function RootLayout() {
           <StatusBar style="light" />
           <View style={{ flex: 1 }} onTouchStart={noteTouch}>
             <Stack
-              screenOptions={{
+              screenOptions={({ route }) => ({
                 headerStyle: { backgroundColor: colors.bg },
                 headerShadowVisible: false,
                 headerTintColor: colors.accent,
                 headerTitleStyle: { color: colors.text, fontWeight: '600' },
                 headerBackButtonDisplayMode: 'minimal',
                 contentStyle: { backgroundColor: colors.bg },
-              }}
+                headerRight: () => <HelpButton page={route.name} />,
+              })}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
               <Stack.Screen name="rep/[id]" options={{ title: 'Repertoire' }} />

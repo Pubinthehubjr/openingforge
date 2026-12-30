@@ -46,7 +46,7 @@ function Progress() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle title="Progress" action={{ icon: icons.add, label: 'Add games or puzzles', onPress: () => setAdding(true) }} />
+        <ScreenTitle title="Progress" help="progress" action={{ icon: icons.add, label: 'Add games or puzzles', onPress: () => setAdding(true) }} />
 
         <Card style={styles.card}>
           <View>

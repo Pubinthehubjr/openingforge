@@ -55,6 +55,7 @@ function Repertoires() {
           <>
             <ScreenTitle
               title="Repertoires"
+              help="repertoires"
               action={{ icon: icons.add, label: 'Add a line', onPress: () => setCreating(true) }}
             />
             {groups.length > 0 ? <MistakesCard /> : null}

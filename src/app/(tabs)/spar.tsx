@@ -8,7 +8,7 @@ import { Board, uciToMove } from '../../components/Board';
 import { RatingSlider } from '../../components/RatingSlider';
 import { SparReview, eventText } from '../../components/SparReview';
 import { LockableScrollView } from '../../components/ScrollLock';
-import { Button, Card, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
+import { Button, Card, HelpButton, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { useEngine } from '../../engine/EngineProvider';
 import { SIDE_IDS, SIDE_NAMES, groupStart, openingGroups } from '../../lib/groups';
 import type { Check } from '../../lib/mistakes';
@@ -115,7 +115,7 @@ function Spar() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle title="Play" />
+        <ScreenTitle title="Play" help="spar" />
         {!loaded ? null : groups.length === 0 ? (
           <Card style={{ gap: space.md }}>
             <Text style={type.headline}>No lines yet</Text>
@@ -323,6 +323,7 @@ function GameView({
             {title}
           </Text>
           <Text style={styles.vs}>vs ~{scales.lichess}</Text>
+          <HelpButton page="game" />
         </View>
         <View style={{ alignItems: 'center' }}>
           <Board

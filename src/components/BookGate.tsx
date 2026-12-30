@@ -3,6 +3,7 @@ import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelDownload, downloadBook, refreshBook, useBookState } from '../book/bookStore';
+import type { HelpPage } from '../lib/help';
 import { colors, space, type } from '../theme';
 import { Button, Card, ProgressBar, ScreenTitle, icons } from './ui';
 
@@ -48,6 +49,8 @@ export function GetBookCard() {
 /** Home's way to Settings, which has the licences, so it is there before the book is too. */
 export const settingsAction = { icon: icons.settings, label: 'Settings', onPress: () => router.push('/settings'), quiet: true };
 
+const PAGES: Record<string, HelpPage> = { Home: 'index', Drill: 'train', Repertoires: 'repertoires', Play: 'spar', Progress: 'progress' };
+
 /** A tab that shows only the download card, under its title, until the opening book is on the phone. */
 export function withBook(title: string, Screen: React.ComponentType): React.ComponentType {
   return function BookGate() {
@@ -56,7 +59,7 @@ export function withBook(title: string, Screen: React.ComponentType): React.Comp
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <ScreenTitle title={title} action={title === 'Home' ? settingsAction : undefined} />
+          <ScreenTitle title={title} help={PAGES[title]} action={title === 'Home' ? settingsAction : undefined} />
           <GetBookCard />
         </ScrollView>
       </SafeAreaView>

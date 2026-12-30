@@ -28,7 +28,7 @@ function DrillTab() {
         keyExtractor={(r) => r.opening.key}
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
-        ListHeaderComponent={<ScreenTitle title="Drill" />}
+        ListHeaderComponent={<ScreenTitle title="Drill" help="train" />}
         ListEmptyComponent={
           loaded ? (
             <Card style={{ gap: space.md, padding: space.xl }}>

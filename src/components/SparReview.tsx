@@ -12,7 +12,7 @@ import { useRepertoires } from '../lib/store';
 import { colors, radius, space, type } from '../theme';
 import { Arrow, Board, uciToMove } from './Board';
 import { LockableScrollView } from './ScrollLock';
-import { Badge, Button, Card, Icon, IconName, ProgressBar, icons } from './ui';
+import { HelpButton, Badge, Button, Card, Icon, IconName, ProgressBar, icons } from './ui';
 
 interface Props {
   side: Side;
@@ -113,6 +113,7 @@ export function SparReview({ side, moves, track, checks, onCheck, onBack, onAgai
         </Pressable>
         <Text style={[type.headline, { flex: 1 }]}>Review</Text>
         <Text style={type.callout}>{at === moves.length ? 'Final position' : `Before ${moveLabel(at + 1, moves[at].san, true)}`}</Text>
+        <HelpButton page="review" />
       </View>
       <View style={{ alignItems: 'center' }}>
         <Board fen={fenBefore(at)} size={boardSize} orientation={side} lastMove={last ? uciToMove(last.uci) : null} arrows={arrows} />
