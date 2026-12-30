@@ -37,8 +37,10 @@ export interface Plan {
   /** Local date. */
   day: string;
   minutes: number;
-  /** What it was made for, if there is a tournament coming. */
-  phase?: Phase | null;
+  /** Why it is that long. */
+  reason?: string;
+  /** The settings it was made for: with others, it is made again. */
+  madeFor?: string;
   tasks: PlanTask[];
 }
 
@@ -54,6 +56,7 @@ const MISSED_MINUTES = 0.5;
 const TROUBLE_MINUTES = 0.3;
 const GAP_MINUTES = 2;
 const MAX_MISSED = 5;
+const SPARE_MINUTES = 3;
 const MAX_LINES = 30;
 
 const repOf = (reps: Repertoire[], side: Side) => reps.find((r) => r.side === side);
@@ -61,9 +64,9 @@ const leafOf = (l: DrillLine) => l.path[l.path.length - 1];
 const answersAt = (rep: Repertoire, id: string) => (rep.nodes[id]?.children ?? []).filter((c) => isUserMove(rep, c));
 
 /** As many of these lines as fit in the time, and at least one. */
-function fitting(lines: DrillLine[], minutes: number): DrillLine[] {
+function fitting(lines: DrillLine[], minutes: number, pace?: number): DrillLine[] {
   let n = Math.min(1, lines.length);
-  while (n < Math.min(lines.length, MAX_LINES) && minutesFor(lines.slice(0, n + 1)) <= minutes) n++;
+  while (n < Math.min(lines.length, MAX_LINES) && minutesFor(lines.slice(0, n + 1), pace) <= minutes) n++;
   return lines.slice(0, n);
 }
 
@@ -76,9 +79,9 @@ const ends = (lines: DrillLine[]) => lines.map((l) => ({ side: l.side, id: leafO
  */
 export function makeTasks(
   reps: Repertoire[],
-  opts: { minutes: number; departures?: Departure[]; gap?: NextGap | null; keep?: PlanTask[]; now?: number; phase?: Phase | null; by?: number },
+  opts: { minutes: number; departures?: Departure[]; gap?: NextGap | null; keep?: PlanTask[]; now?: number; phase?: Phase | null; by?: number; pace?: number },
 ): PlanTask[] {
-  const { minutes, departures = [], gap, keep = [], now = Date.now(), phase = null, by } = opts;
+  const { minutes, departures = [], gap, keep = [], now = Date.now(), phase = null, by, pace } = opts;
   const tasks = [...keep];
   let left = minutes - keep.reduce((n, t) => n + t.minutes, 0);
   const room = (kind: PlanTask['kind']) => tasks.length < MAX_TASKS && !tasks.some((t) => t.kind === kind) && (left > 0 || tasks.length === 0);
@@ -128,8 +131,8 @@ export function makeTasks(
     .sort((a, b) => a.at - b.at)
     .map((d) => d.line);
   if (room('due') && due.length) {
-    const some = fitting(due, left - (gap && phase !== 'refresh' && !tasks.some((t) => t.kind === 'gap') && tasks.length < MAX_TASKS - 1 && left >= 5 ? GAP_MINUTES : 0));
-    add({ kind: 'due', targets: ends(some), minutes: minutesFor(some) });
+    const some = fitting(due, left - (gap && phase !== 'refresh' && !tasks.some((t) => t.kind === 'gap') && tasks.length < MAX_TASKS - 1 && left >= 5 ? GAP_MINUTES : 0), pace);
+    add({ kind: 'due', targets: ends(some), minutes: minutesFor(some, pace) });
   }
 
   addGap();
@@ -138,17 +141,20 @@ export function makeTasks(
     const dueNow = new Set(due.map((l) => l.side + leafOf(l)));
     const soon = reps.flatMap((rep) => dueLines(rep, by)).filter((l) => !dueNow.has(l.side + leafOf(l)));
     if (soon.length) {
-      const some = fitting(soon, left);
-      add({ kind: 'refresh', targets: ends(some), minutes: minutesFor(some) });
+      const some = fitting(soon, left, pace);
+      add({ kind: 'refresh', targets: ends(some), minutes: minutesFor(some, pace) });
     }
   }
 
-  if (!tasks.some((t) => t.kind === 'due' || t.kind === 'refresh') && room('opening')) {
-    const oldest = trainRows(reps, now)[0];
-    const lines = oldest ? allLines(oldest.opening.view) : [];
-    if (lines.length) {
-      const some = fitting(lines, Math.min(left, 10));
-      add({ kind: 'opening', targets: ends(some), about: oldest.opening.title, minutes: minutesFor(some) });
+  // With time to spare, or nothing else to do, lines that are not due yet.
+  if (room('opening') && (left >= SPARE_MINUTES || !tasks.some((t) => t.kind === 'due' || t.kind === 'refresh'))) {
+    const taken = new Set(tasks.filter((t) => t.kind === 'due' || t.kind === 'refresh').flatMap((t) => t.targets.map((x) => x.side + x.id)));
+    for (const { opening } of trainRows(reps, now)) {
+      const lines = allLines(opening.view).filter((l) => !taken.has(l.side + leafOf(l)));
+      if (lines.length === 0) continue;
+      const some = fitting(lines, Math.min(left, 10), pace);
+      add({ kind: 'opening', targets: ends(some), about: opening.title, minutes: minutesFor(some, pace) });
+      break;
     }
   }
   return tasks;

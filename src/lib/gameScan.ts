@@ -1,5 +1,6 @@
 import { PlayedGame, positionKey } from './lichess';
 import { lineOpening } from './openings';
+import { lapsed } from './srs';
 import { CardState, ROOT_ID, Repertoire, Side, isUserMove, pathTo, turnOf } from './repertoire';
 
 /**
@@ -145,7 +146,7 @@ export function bringBack(rep: Repertoire, nodeIds: string[], now = Date.now()):
   for (const id of nodeIds) {
     const c: CardState | undefined = cards[id];
     if (!c || !isUserMove(rep, id) || (c.due <= now && c.reps === 0)) continue;
-    cards[id] = { ...c, reps: 0, interval: 0, lapses: c.lapses + 1, rights: 0, ease: Math.max(1.3, c.ease - 0.2), due: now };
+    cards[id] = { ...lapsed(c), due: now };
     changed = true;
   }
   return changed ? { ...rep, cards } : rep;

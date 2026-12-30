@@ -75,7 +75,7 @@ test('the plan learns first, then sharpens, and adds nothing new in the last day
 test('in the last days, lines that would fall due by the tournament are brought forward', () => {
   const rep = learned(base, 30, { Bc4: 1, Nc3: 2 });
   const [task, ...rest] = makeTasks([rep], { minutes: 15, gap, now: NOW, phase: 'refresh', by: endOf('2027-01-01') });
-  assert.deepEqual([task.kind, rest.length], ['refresh', 0]);
+  assert.deepEqual([task.kind, ...rest.map((t) => t.kind)], ['refresh', 'opening'], 'time to spare goes to other lines they know');
   assert.equal(taskTitle(task), 'Refresh 2 lines before your tournament');
   assert.equal(taskLines(task, [rep], NOW).length, 2, 'they are not due yet, but still to do');
   const after = recordTrained(rep, task.targets[0].id, NOW + 1000);

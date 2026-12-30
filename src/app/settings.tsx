@@ -8,9 +8,11 @@ import { useGames } from '../lib/gamesService';
 import { formatTime } from '../lib/reminders';
 import { updateReminder, useReminderSettings } from '../lib/reminderService';
 import { BookState, useBookState } from '../book/bookStore';
+import { LimitSheet } from '../components/GoalSetup';
 import { GetBookCard } from '../components/BookGate';
 import { setPreferences, useBoardTheme, usePreferences } from '../lib/preferences';
 import { useRepertoires } from '../lib/store';
+import { setGoals, useTraining } from '../lib/trainingService';
 import { colors, space, type } from '../theme';
 import { VERSION } from '../version';
 
@@ -46,6 +48,8 @@ export default function Settings() {
 
         {book.kind === 'ready' ? (
           <>
+            <DailyGoal />
+
             <Reminder />
 
             <BoardSettings />
@@ -87,6 +91,37 @@ export default function Settings() {
         </Text>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** How much time the daily plan may take, and whether it adapts. The user is first asked on Home. */
+function DailyGoal() {
+  const training = useTraining();
+  const [picking, setPicking] = useState(false);
+  if (!training) return null;
+  const { minutes, mode } = training.goals;
+  return (
+    <>
+      <SectionLabel>Daily goal</SectionLabel>
+      <ListGroup>
+        <ListRow icon={icons.clock} iconColor="#4CAF7A" title="Most time a day" detail={`${minutes} min`} onPress={() => setPicking(true)} />
+        <ListRow
+          icon={icons.progress}
+          iconColor="#E8A33D"
+          title="Adapt to my habits"
+          right={
+            <Switch
+              value={mode !== 'fixed'}
+              onValueChange={(on) => setGoals({ mode: on ? 'adaptive' : 'fixed' })}
+              trackColor={{ true: colors.good, false: colors.cardAlt }}
+              accessibilityLabel="Adapt to my habits"
+            />
+          }
+          last
+        />
+      </ListGroup>
+      <LimitSheet visible={picking} value={minutes} onClose={() => setPicking(false)} />
+    </>
   );
 }
 

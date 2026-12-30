@@ -120,3 +120,13 @@ test('changing how long you have keeps what was started', () => {
   assert.equal(again[0], first[0]);
   assert.deepEqual(kinds(again), ['due', 'gap']);
 });
+
+test('time to spare goes to lines that are not due, and never to the same ones twice', () => {
+  let rep = learned(white(), 9);
+  const due = find(rep, 'e4 c6 d4 d5 e5');
+  rep = { ...rep, cards: { ...rep.cards, [due]: { ...rep.cards[due], due: NOW - DAY } } };
+  const [first, extra] = makeTasks([rep], { minutes: 15, gap: null, now: NOW });
+  assert.deepEqual([first.kind, extra.kind], ['due', 'opening']);
+  assert.ok(!extra.targets.some((t) => first.targets.some((x) => x.id === t.id)));
+  assert.deepEqual(kinds(makeTasks([rep], { minutes: 3, gap: null, now: NOW })), ['due']);
+});

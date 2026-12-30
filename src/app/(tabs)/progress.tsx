@@ -17,6 +17,7 @@ import { usePractice } from '../../lib/practiceService';
 import { countdown, phaseOf } from '../../lib/tournament';
 import { trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
+import { useWeeklyGoals } from '../../lib/useWeeklyGoals';
 import { setGoals, useTraining } from '../../lib/trainingService';
 import { colors, space, type } from '../../theme';
 
@@ -29,6 +30,7 @@ function Progress() {
   const practice = usePractice();
   const games = useGames();
   const scan = useScan();
+  const goals = useWeeklyGoals();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [planning, setPlanning] = useState(false);
@@ -41,9 +43,8 @@ function Progress() {
   const openings = useMemo(() => openingGroups(repertoires).length, [repertoires]);
   const summary = useMemo(() => trainingSummary(repertoires), [repertoires]);
   const followed = useMemo(() => followedMoves(scan), [scan]);
-  if (!training || !practice) return <SafeAreaView style={styles.screen} />;
+  if (!training || !practice || !goals) return <SafeAreaView style={styles.screen} />;
 
-  const { goals } = training;
   const drilled = weekOf(practice, new Date(`${day}T12:00:00`)).days.filter((d) => d.lines > 0).length;
 
   return (
@@ -75,13 +76,15 @@ function Progress() {
         <Card style={[styles.card, { marginTop: 0 }]}>
           <Goal label="Days drilled" done={drilled} goal={goals.days} />
           {goals.games > 0 ? <Goal label="Rapid games" done={week.rapid.games} goal={goals.games} /> : null}
-          {editing ? (
+          {editing && training.goals.mode === 'fixed' ? (
             <>
               <Stepper label="Days to drill" value={goals.days} min={1} max={7} onChange={(by) => setGoals({ days: goals.days + by })} />
               <Stepper label="Rapid games" value={goals.games} max={50} onChange={(by) => setGoals({ games: goals.games + by })} />
             </>
           ) : null}
-          <Button title={editing ? 'Done' : 'Change goals'} kind="secondary" onPress={() => setEditing(!editing)} />
+          {training.goals.mode === 'fixed' ? (
+            <Button title={editing ? 'Done' : 'Change goals'} kind="secondary" onPress={() => setEditing(!editing)} />
+          ) : null}
         </Card>
 
         <SectionLabel>Tournament</SectionLabel>

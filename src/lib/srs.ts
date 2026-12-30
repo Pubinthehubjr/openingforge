@@ -3,27 +3,47 @@ import { CardState, MoveNode, Repertoire, isUserMove, newCard } from './repertoi
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-/** Simplified SM-2. A miss sends the card back to learning and brings it back in 10 minutes. */
+/** From this interval on, in days, a move counts as well known. */
+const WELL_KNOWN = 7;
+/** Getting it right again after one miss brings back this share of its interval. */
+const REGAINED = 0.4;
+
+/** Back to learning after a miss. A well-known move remembers how far it had got; missing it again forgets that. */
+export const lapsed = (card: CardState): CardState => ({
+  ...card,
+  reps: 0,
+  interval: 0,
+  lapses: card.lapses + 1,
+  rights: 0,
+  ease: Math.max(1.3, card.ease - 0.2),
+  was: card.interval >= WELL_KNOWN ? card.interval : undefined,
+});
+
+/**
+ * Simplified SM-2. A miss sends the card back to learning and brings it back in 10 minutes. One miss of a
+ * well-known move costs it part of its interval, not all of it.
+ */
 export function review(card: CardState, correct: boolean, now = Date.now()): CardState {
   if (!correct) {
     return {
-      ...card,
-      reps: 0,
-      interval: 0,
-      lapses: card.lapses + 1,
-      rights: 0,
-      ease: Math.max(1.3, card.ease - 0.2),
+      ...lapsed(card),
       due: now + 10 * MINUTE,
       lastReviewed: now,
     };
   }
   let interval: number;
-  if (card.reps === 0) interval = 1;
+  let reps = card.reps + 1;
+  if (card.reps === 0 && card.was) {
+    interval = Math.max(1, Math.round(card.was * REGAINED));
+    // On from here it grows as it did before.
+    reps = 2;
+  } else if (card.reps === 0) interval = 1;
   else if (card.reps === 1) interval = 3;
   else interval = Math.round(Math.max(card.interval, 1) * card.ease);
   return {
     ...card,
-    reps: card.reps + 1,
+    reps,
+    was: undefined,
     interval,
     ease: Math.min(3.0, card.ease + 0.05),
     due: now + interval * DAY,

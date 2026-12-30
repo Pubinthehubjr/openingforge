@@ -139,24 +139,30 @@ export function duration(seconds: number): string {
   return min % 60 === 0 ? `${min / 60} h` : `${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
+/** "adaptive" goals follow the work and the user's habits (see dailyGoal.ts); "fixed" ones never change. */
+export type GoalMode = 'adaptive' | 'fixed';
+
 /** What to aim for. */
 export interface Goals {
-  /** Minutes a day, which sets how long the day's plan is. */
+  /** The most minutes to plan for in a day. */
   minutes: number;
-  /** Days a week with a line drilled. */
+  /** Whether the app decides how much of that to ask for. Null until the user has chosen. */
+  mode: GoalMode | null;
+  /** Days a week with a line drilled. This and the next are the user's own, for a fixed goal. */
   days: number;
   /** Rapid games a week. */
   games: number;
 }
 
-export const PLAN_MINUTES = [5, 15, 30] as const;
-export const DEFAULT_GOALS: Goals = { minutes: 15, days: 4, games: 3 };
+export const LIMITS = [5, 10, 15, 20, 30, 45, 60] as const;
+export const DEFAULT_GOALS: Goals = { minutes: 15, mode: null, days: 4, games: 3 };
 
 export function cleanGoals(data: unknown): Goals {
   const d = (typeof data === 'object' && data !== null ? data : {}) as Partial<Record<keyof Goals, unknown>>;
   const whole = (v: unknown, min: number, max: number, or: number) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : or);
   return {
-    minutes: (PLAN_MINUTES as readonly unknown[]).includes(d.minutes) ? (d.minutes as number) : DEFAULT_GOALS.minutes,
+    minutes: (LIMITS as readonly unknown[]).includes(d.minutes) ? (d.minutes as number) : DEFAULT_GOALS.minutes,
+    mode: d.mode === 'adaptive' || d.mode === 'fixed' ? d.mode : null,
     days: whole(d.days, 1, 7, DEFAULT_GOALS.days),
     games: whole(d.games, 0, 50, DEFAULT_GOALS.games),
   };

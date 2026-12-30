@@ -5,10 +5,10 @@ import { ROOT_ID, Repertoire, countUserMoves } from './repertoire';
 /** Rough time per move on a line, yours or the opponent's, for the "about N min" estimate. */
 export const SECONDS_PER_MOVE = 2;
 
-/** About how long drilling these lines takes, in minutes. */
-export function minutesFor(lines: DrillLine[]): number {
+/** About how long drilling these lines takes, in minutes, at so many seconds a move. */
+export function minutesFor(lines: DrillLine[], pace = SECONDS_PER_MOVE): number {
   if (lines.length === 0) return 0;
-  return Math.max(1, Math.round((lines.reduce((n, l) => n + l.path.length, 0) * SECONDS_PER_MOVE) / 60));
+  return Math.max(1, Math.round((lines.reduce((n, l) => n + l.path.length, 0) * pace) / 60));
 }
 
 /** A move counts as learned once it has graduated past the learning steps (interval of a day or more). */

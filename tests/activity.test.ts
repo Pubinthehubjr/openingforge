@@ -57,7 +57,7 @@ test('durations read naturally', () => {
 
 test('backups keep the training record and goals, and older ones still open', () => {
   const activity = { '2026-12-28': { drill: 60, puzzles: 5 } };
-  const goals = { minutes: 30, days: 5, games: 2 };
+  const goals = { minutes: 30, mode: 'fixed' as const, days: 5, games: 2 };
   const back = parseBackup(backupToText(createBackup([emptySide('w')], '1', 1, {}, activity, goals)));
   assert.deepEqual(back.activity, activity);
   assert.deepEqual(back.goals, goals);
@@ -65,7 +65,7 @@ test('backups keep the training record and goals, and older ones still open', ()
   assert.deepEqual(old.activity, {});
   assert.equal(old.goals, undefined);
   assert.deepEqual(cleanActivity({ nonsense: { drill: 1 }, '2026-12-28': { drill: 'x', play: -4, blitz: 2, other: 3 } }), { '2026-12-28': { blitz: 2 } });
-  assert.deepEqual(cleanGoals({ minutes: 7, days: 9, games: 2 }), { ...DEFAULT_GOALS, games: 2 });
+  assert.deepEqual(cleanGoals({ minutes: 7, mode: 'x', days: 9, games: 2 }), { ...DEFAULT_GOALS, games: 2 });
   assert.deepEqual(mergeActivity({ d: { drill: 5, rapid: 1 } }, { d: { drill: 3, blitz: 2 }, e: { play: 1 } }), { d: { drill: 5, rapid: 1, blitz: 2 }, e: { play: 1 } });
 });
 

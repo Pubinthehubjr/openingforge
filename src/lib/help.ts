@@ -10,7 +10,8 @@ export const HELP = {
   index: {
     title: 'Home',
     points: [
-      "Today's plan picks up to three things to do in the time you choose. Tasks tick themselves off as you do them.",
+      "Today's plan has up to three things to do. Tasks tick themselves off as you do them.",
+      'Its length follows what is due and how you have been doing, never over your limit. Settings can change the limit or keep it the same every day.',
       'Trouble spots are moves you keep missing in drills.',
       'A gap is a common reply you have no answer to yet.',
       'The gear opens Settings.',
@@ -64,6 +65,7 @@ export const HELP = {
       'Time in the app is counted for you, and stops when you put the phone down.',
       'Add your Lichess username to count those games and puzzles too. Tap + to add any others.',
       'Add a tournament and your daily plan gets you ready for it.',
+      'Weekly goals follow how you have been doing, unless your daily goal is set to stay the same.',
       'A streak is days in a row with at least one line drilled.',
     ],
   },
@@ -146,6 +148,7 @@ export const HELP = {
     title: 'Settings',
     points: [
       'Back up now and then: your lines are only on this phone.',
+      'Daily goal sets the most time your plan can take. Turn off adapting to have the same goal every day.',
       'The daily reminder comes on days when you have lines to review.',
     ],
   },

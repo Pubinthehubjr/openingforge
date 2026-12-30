@@ -81,6 +81,7 @@ function checkCard(c: unknown): c is CardState {
     isNum(c.reps) &&
     isNum(c.lapses) &&
     (c.rights === undefined || isNum(c.rights)) &&
+    (c.was === undefined || isNum(c.was)) &&
     (c.lastReviewed === undefined || isNum(c.lastReviewed))
   );
 }

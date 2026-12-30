@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { settingsAction, withBook } from '../../components/BookGate';
+import { GoalSetup } from '../../components/GoalSetup';
 import { PlanCard, usePlan, useToday } from '../../components/PlanCard';
 import { TournamentCard } from '../../components/TournamentCard';
 import { TroubleCard } from '../../components/TroubleCard';
@@ -21,6 +22,7 @@ import { usePractice } from '../../lib/practiceService';
 import type { Repertoire } from '../../lib/repertoire';
 import { trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
+import { useWeeklyGoals } from '../../lib/useWeeklyGoals';
 import { useTraining } from '../../lib/trainingService';
 import { colors, space, type } from '../../theme';
 
@@ -57,8 +59,10 @@ function Home() {
             <Button title="Add your first line" icon={icons.add} onPress={() => setCreating(true)} style={{ marginTop: space.sm }} />
             <Button title="Try an example opening" kind="secondary" onPress={() => update(SIDE_IDS.w, (r) => addExample(r))} />
           </Card>
+        ) : training && !training.goals.mode ? (
+          <GoalSetup />
         ) : plan ? (
-          <PlanCard plan={plan} due={summary.due} />
+          <PlanCard plan={plan} due={summary.due} day={day} />
         ) : null}
 
         {loaded && summary.total > 0 && training?.tournament ? <TournamentCard tournament={training.tournament} today={day} /> : null}
@@ -81,7 +85,8 @@ function WeekCard({ day }: { day: string }) {
   const training = useTraining();
   const practice = usePractice();
   const { games, puzzles } = useGames();
-  if (!training || !practice) return null;
+  const goals = useWeeklyGoals();
+  if (!training || !practice || !goals) return null;
   const now = new Date(`${day}T12:00:00`);
   const week = activityWeek(training.activity, games, puzzles, now);
   const drilled = weekOf(practice, now).days.filter((d) => d.lines > 0).length;
@@ -94,7 +99,7 @@ function WeekCard({ day }: { day: string }) {
         <Icon name={icons.chevron} size={13} color={colors.faint} />
       </View>
       <Text style={type.body}>
-        {[`Drilled ${drilled} of ${training.goals.days} days`, duration(week.total), days > 1 ? `${days}-day streak` : null].filter(Boolean).join(' · ')}
+        {[`Drilled ${drilled} of ${goals.days} days`, duration(week.total), days > 1 ? `${days}-day streak` : null].filter(Boolean).join(' · ')}
       </Text>
     </Card>
   );
