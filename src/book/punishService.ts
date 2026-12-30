@@ -7,7 +7,7 @@ import type { Group } from '../lib/groups';
 import type { Evaluate } from '../lib/mistakes';
 import { PunishRecords, Puzzle, ROUND, again, extend, fresh, record } from '../lib/punishRound';
 import type { Repertoire } from '../lib/repertoire';
-import { Punishment, Suspect, grade, punish, staysIn, suspects } from './blunders';
+import { Grade, Punishment, Suspect, grade, gradeAhead, knownGrade, punish, staysIn, suspects } from './blunders';
 import { getBook } from './bookStore';
 
 /** Keeps the blunders found and how practising them went, so that each move is only checked once. */
@@ -64,6 +64,9 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Set while the user waits for their move to be graded. The engine does one thing at a time, and this comes first. */
 let urgent: Promise<unknown> | null = null;
 
+/** Set while the replies to the blunder on the board are worked out in advance. This comes before finding more blunders. */
+let ahead: Promise<unknown> | null = null;
+
 /** Asks the engine, and again if something else cut the search short, such as an analysis that has just closed. */
 function persistent(evaluate: Evaluate, live: () => boolean, before: () => Promise<unknown> = async () => {}): Evaluate {
   const ask = patient(evaluate, live);
@@ -78,11 +81,25 @@ function persistent(evaluate: Evaluate, live: () => boolean, before: () => Promi
   };
 }
 
-/** For looking for blunders: makes way for grading. */
+const afterGrading = async () => {
+  while (urgent) await urgent;
+};
+
+/** For looking for blunders: makes way for everything else. */
 const inBackground = (evaluate: Evaluate, live: () => boolean) =>
   persistent(evaluate, live, async () => {
-    while (urgent) await urgent;
+    while (urgent || ahead) await (urgent ?? ahead);
   });
+
+/** Remembers grades with the blunder they belong to. */
+function keepGrades(key: string, more: Pick<Punishment, 'replies' | 'restMiss'>) {
+  const p = state.checked[key];
+  if (!p) return;
+  set({ checked: { ...state.checked, [key]: { ...p, ...more, replies: { ...p.replies, ...more.replies } } } });
+}
+
+/** A blunder with every grade known by now. */
+const latest = (puzzle: Puzzle): Puzzle => ({ ...puzzle, ...(state.checked[puzzle.key] || {}) });
 
 export interface PunishRound {
   /** Null until the round has begun. It grows while `searching`. */
@@ -90,7 +107,9 @@ export interface PunishRound {
   searching: boolean;
   failed: boolean;
   /** How good a move is, or null if that couldn't be worked out. */
-  gradeMove: (puzzle: Puzzle, uci: string) => Promise<'best' | 'good' | 'miss' | null>;
+  gradeMove: (puzzle: Puzzle, uci: string) => Promise<Grade | null>;
+  /** Works out the likeliest replies in advance, while the user thinks. `wanted` says whether they still are. */
+  prepare: (puzzle: Puzzle, wanted: () => boolean) => Promise<void>;
   /** Starts another round, or tries again. */
   restart: () => void;
 }
@@ -176,17 +195,35 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
   useEffect(() => {
     ready.current = status === 'ready';
   }, [status]);
+  /** Blunders found before can be shown while the engine is still starting. */
+  const started = async () => {
+    for (let i = 0; i < 40 && !ready.current; i++) await wait(250);
+  };
   const gradeMove: PunishRound['gradeMove'] = async (puzzle, uci) => {
+    const known = knownGrade(latest(puzzle), uci);
+    if (known) return known;
     while (urgent) await urgent;
     const job = (async () => {
-      // Blunders found before can be shown while the engine is still starting.
-      for (let i = 0; i < 40 && !ready.current && !puzzle.good.includes(uci); i++) await wait(250);
+      await started();
       return grade(persistent(evaluate, () => front.current), puzzle, uci);
     })().catch(() => null);
     urgent = job;
     const result = await job;
     urgent = null;
+    if (result) keepGrades(puzzle.key, { replies: { [uci]: result } });
     return result;
+  };
+  const prepare: PunishRound['prepare'] = async (puzzle, wanted) => {
+    while (ahead) await ahead;
+    if (latest(puzzle).restMiss || !wanted()) return;
+    const job = (async () => {
+      await started();
+      const found = await gradeAhead(persistent(evaluate, () => front.current && wanted(), afterGrading), puzzle);
+      if (found) keepGrades(puzzle.key, found);
+    })().catch(() => {});
+    ahead = job;
+    await job;
+    ahead = null;
   };
 
   const restart = () => {
@@ -196,5 +233,5 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
     setFailed(false);
     setAttempt((n) => n + 1);
   };
-  return { puzzles, searching, failed, gradeMove, restart };
+  return { puzzles, searching, failed, gradeMove, prepare, restart };
 }

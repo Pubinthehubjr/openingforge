@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import type { BookMove } from '../src/book/appBook';
-import { Suspect, grade, play, punish, staysIn, stepsTo, suspects } from '../src/book/blunders';
+import { Suspect, grade, gradeAhead, knownGrade, play, punish, staysIn, stepsTo, suspects } from '../src/book/blunders';
 import { emptySide, findGroup } from '../src/lib/groups';
 import type { Evaluate, Verdict } from '../src/lib/mistakes';
 import { PunishRecords, Puzzle, ROUND, again, extend, fresh, record } from '../src/lib/punishRound';
@@ -120,6 +120,23 @@ test('every move is graded: the best, others that still gain from the blunder, a
   assert.equal(await grade(ev, p, 'h2h3'), 'miss', 'better than before, but keeps little of it');
   assert.equal(await grade(ev, { ...p, before: undefined }, 'e1g1'), 'good', 'found by an earlier version');
   assert.equal(await grade(none, p, 'e1g1'), null);
+});
+
+test('one search grades the likeliest replies in advance, and the rest when the last of them misses', async () => {
+  const p = { ...suspect, good: ['d2d4'], line: ['d4'], chances: 90, before: 52 };
+  const ev = (cps: number[]): Evaluate => async (_fen, { moves }) => {
+    assert.equal(moves, 6);
+    const top = cps.map((cp, i) => ({ uci: ['d2d4', 'b1c3', 'e1g1', 'a2a3', 'h2h3', 'b2b3'][i], cp }));
+    return { cp: cps[0], best: 'd2d4', line: [], top };
+  };
+  const all = { ...p, ...(await gradeAhead(ev([600, 560, 300, 80, 60, 40]), p))! };
+  assert.deepEqual(['d2d4', 'b1c3', 'e1g1', 'a2a3', 'c2c3'].map((m) => knownGrade(all, m)), ['best', 'best', 'good', 'miss', 'miss']);
+  const some = { ...p, ...(await gradeAhead(ev([600, 560, 500, 400, 350, 300]), p))! };
+  assert.equal(knownGrade(some, 'b2b3'), 'good');
+  assert.equal(knownGrade(some, 'c2c3'), undefined, 'the rest might be good too');
+  assert.equal(knownGrade(p, 'e1g1'), undefined);
+  assert.equal(await grade(async () => null, all, 'c2c3'), 'miss', 'no search needed');
+  assert.equal(await gradeAhead(async () => null, p), null);
 });
 
 test('it works for Black too, whose scores are the other way round', async () => {

@@ -40,6 +40,9 @@ export interface Suspect {
   hint: number;
 }
 
+/** How well a move punishes a blunder: see `grade`. */
+export type Grade = 'best' | 'good' | 'miss';
+
 export interface Punishment {
   /** The moves that punish it, best first. */
   good: string[];
@@ -49,6 +52,10 @@ export interface Punishment {
   chances: number;
   /** Their chances before the blunder. Missing from those found by earlier versions of the app. */
   before?: number;
+  /** How good other moves are, for those worked out so far. */
+  replies?: Record<string, Grade>;
+  /** Set once every move not in `replies` is known to let the opponent off. */
+  restMiss?: boolean;
 }
 
 /** Fewer games than this could be one person's experiment. */
@@ -237,14 +244,41 @@ export async function punish(evaluate: Evaluate, s: Suspect): Promise<Punishment
  * How well a move punishes a blunder: "best" if nothing is clearly better, "good" if it still gains from it, and
  * "miss" if it lets the opponent off. Null if the engine was taken over.
  */
-export async function grade(evaluate: Evaluate, s: Suspect & Punishment, uci: string): Promise<'best' | 'good' | 'miss' | null> {
-  if (s.good.includes(uci)) return 'best';
+export async function grade(evaluate: Evaluate, s: Suspect & Punishment, uci: string): Promise<Grade | null> {
+  const known = knownGrade(s, uci);
+  if (known) return known;
   const blundered = play(s.fen, s.uci);
   if (!blundered) return 'miss';
   const verdict = await evaluate(blundered, { depth: SURE_DEPTH, only: uci });
   if (!verdict) return null;
-  const after = winningChances(verdict, s.side);
-  if (s.chances - after <= AS_GOOD) return 'best';
-  const before = s.before ?? 50;
-  return after >= Math.max(MIN_CHANCES, before + KEEPS * (s.chances - before)) ? 'good' : 'miss';
+  return gradeOf(s, winningChances(verdict, s.side));
+}
+
+function gradeOf(p: Punishment, after: number): Grade {
+  if (p.chances - after <= AS_GOOD) return 'best';
+  const before = p.before ?? 50;
+  return after >= Math.max(MIN_CHANCES, before + KEEPS * (p.chances - before)) ? 'good' : 'miss';
+}
+
+/** A move's grade, if it can be told without the engine. */
+export function knownGrade(p: Punishment, uci: string): Grade | undefined {
+  if (p.good.includes(uci)) return 'best';
+  return p.replies?.[uci] ?? (p.restMiss ? 'miss' : undefined);
+}
+
+/** How many of the best replies to grade in advance. */
+const AHEAD = 6;
+
+/**
+ * Grades the best few replies in one search, before the user has moved. If the last of them already lets the
+ * opponent off, so do all the others. Null if the engine was taken over.
+ */
+export async function gradeAhead(evaluate: Evaluate, s: Suspect & Punishment): Promise<Pick<Punishment, 'replies' | 'restMiss'> | null> {
+  const blundered = play(s.fen, s.uci);
+  if (!blundered) return null;
+  const verdict = await evaluate(blundered, { depth: SURE_DEPTH, moves: AHEAD });
+  if (!verdict?.top) return null;
+  const grades = verdict.top.map((m) => [m.uci, gradeOf(s, winningChances(m, s.side))] as const);
+  const all = new Chess(blundered).moves().length <= grades.length;
+  return { replies: { ...s.replies, ...Object.fromEntries(grades) }, restMiss: all || grades[grades.length - 1]?.[1] === 'miss' };
 }

@@ -33,7 +33,7 @@ export default function Punish() {
   const rep = key ? get(SIDE_IDS[key.side]) : undefined;
   const group = useMemo(() => (rep && key?.name ? findGroup(rep, key.name) : undefined), [rep, key?.name]);
   const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
-  const { puzzles, searching, failed, gradeMove, restart } = usePunishRound(rep, group);
+  const { puzzles, searching, failed, gradeMove, prepare, restart } = usePunishRound(rep, group);
   const [index, setIndex] = useState(0);
   const [clean, setClean] = useState(0);
 
@@ -58,6 +58,7 @@ export default function Punish() {
           count={count}
           searching={searching}
           gradeMove={gradeMove}
+          prepare={prepare}
           onNext={(right) => {
             if (right) setClean((n) => n + 1);
             setIndex((i) => i + 1);
@@ -88,13 +89,14 @@ export default function Punish() {
   );
 }
 
-function PuzzleView({ puzzle, rep, index, count, searching, gradeMove, onNext }: {
+function PuzzleView({ puzzle, rep, index, count, searching, gradeMove, prepare, onNext }: {
   puzzle: Puzzle;
   rep: Repertoire;
   index: number;
   count: number;
   searching: boolean;
   gradeMove: PunishRound['gradeMove'];
+  prepare: PunishRound['prepare'];
   onNext: (right: boolean) => void;
 }) {
   const { width } = useWindowDimensions();
@@ -128,6 +130,17 @@ function PuzzleView({ puzzle, rep, index, count, searching, gradeMove, onNext }:
     const t = setTimeout(() => setPos((p) => p + 1), pos === steps.length - 1 ? 700 : 400);
     return () => clearTimeout(t);
   }, [pos, ready, steps.length]);
+
+  // While the user watches and thinks, unless the blunder has been dealt with.
+  const unsolved = useRef(true);
+  useEffect(() => {
+    unsolved.current = !played;
+  }, [played]);
+  useEffect(() => {
+    void prepare(puzzle, () => shown.current && unsolved.current);
+    // Once for each blunder.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puzzle.key]);
 
   const last = played ?? trying ?? (pos > 0 ? steps[pos - 1] : null);
   const fen = last?.fen ?? START_FEN;
