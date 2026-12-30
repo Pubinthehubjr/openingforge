@@ -8,6 +8,7 @@ import { useGames, useScan } from '../lib/gamesService';
 import { SIDE_IDS } from '../lib/groups';
 import { PlanTask, makeTasks, remaining, taskTitle } from '../lib/plan';
 import { dayKey } from '../lib/practice';
+import { endOf, phaseOf } from '../lib/tournament';
 import { useRepertoires } from '../lib/store';
 import { setGoals, setPlan, useTraining } from '../lib/trainingService';
 import { colors, radius, space, type } from '../theme';
@@ -42,17 +43,20 @@ export function usePlan(day: string): TodayPlan | null {
   const plan = training?.plan;
   const minutes = training?.goals.minutes;
   const ready = !!training && loaded && games.loaded && gap !== undefined;
-  const current = !!plan && plan.day === day && plan.minutes === minutes;
+  const tournament = training?.tournament ?? null;
+  const phase = phaseOf(tournament, day);
+  const by = tournament && phase ? endOf(tournament.day) : undefined;
+  const current = !!plan && plan.day === day && plan.minutes === minutes && (plan.phase ?? null) === phase;
 
   useEffect(() => {
     if (!ready || !minutes) return;
-    // What has been started stays, when the length changes or new games arrive.
+    // What has been started stays, when the length or the tournament changes or new games arrive.
     const keep = plan?.day === day ? plan.tasks.filter((t) => remaining(t, repertoires).length < t.targets.length) : [];
     // Games often arrive after the day's plan was made. Until it is started, it can still make room for them.
     if (current && (keep.length > 0 || plan.tasks.some((t) => t.kind === 'missed'))) return;
-    const tasks = makeTasks(repertoires, { minutes, departures: scan?.departures, gap, keep });
-    if (tasks.length && (!current || tasks[0].kind === 'missed')) setPlan({ day, minutes, tasks });
-  }, [ready, current, day, minutes, plan, repertoires, scan, gap]);
+    const tasks = makeTasks(repertoires, { minutes, departures: scan?.departures, gap, keep, phase, by });
+    if (tasks.length && (!current || tasks[0].kind === 'missed')) setPlan({ day, minutes, phase, tasks });
+  }, [ready, current, day, minutes, phase, by, plan, repertoires, scan, gap]);
 
   return useMemo(
     () => (current ? { minutes: plan.minutes, tasks: plan.tasks.map((task) => ({ task, left: remaining(task, repertoires).length })) } : null),

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { settingsAction, withBook } from '../../components/BookGate';
 import { PlanCard, usePlan, useToday } from '../../components/PlanCard';
+import { TournamentCard } from '../../components/TournamentCard';
 import { TroubleCard } from '../../components/TroubleCard';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, ScreenTitle, SideDot, icons } from '../../components/ui';
@@ -33,6 +34,7 @@ function Home() {
   const { repertoires, loaded, get, update } = useRepertoires();
   const [creating, setCreating] = useState(false);
   const day = useToday();
+  const training = useTraining();
   const plan = usePlan(day);
   const has = (kind: PlanTask['kind']) => !!plan?.tasks.some((t) => t.task.kind === kind);
   const summary = useMemo(() => trainingSummary(repertoires), [repertoires]);
@@ -58,6 +60,8 @@ function Home() {
         ) : plan ? (
           <PlanCard plan={plan} due={summary.due} />
         ) : null}
+
+        {loaded && summary.total > 0 && training?.tournament ? <TournamentCard tournament={training.tournament} today={day} /> : null}
 
         {loaded && summary.total > 0 ? <WeekCard day={day} /> : null}
 

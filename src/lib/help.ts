@@ -38,6 +38,7 @@ export const HELP = {
     points: [
       'Play a game that starts in one of your openings.',
       'While you are in your lines, the opponent plays what real people play. After that it is Stockfish, at the strength you choose.',
+      'Add a real opponent to spar against the openings they play.',
       'Afterwards you can review where you left your lines and what went wrong.',
     ],
   },
@@ -62,6 +63,7 @@ export const HELP = {
     points: [
       'Time in the app is counted for you, and stops when you put the phone down.',
       'Add your Lichess username to count those games and puzzles too. Tap + to add any others.',
+      'Add a tournament and your daily plan gets you ready for it.',
       'A streak is days in a row with at least one line drilled.',
     ],
   },
@@ -90,6 +92,14 @@ export const HELP = {
       'Any good move counts. If there is an even better one, you will be shown it.',
       'Some blunders come after your saved lines end, so you may see moves you have not learned.',
       'Tap Analyse afterwards to see why it was a blunder.',
+    ],
+  },
+  opponent: {
+    title: 'Opponents',
+    points: [
+      "Enter anyone's Lichess username to see the openings they play. Only the username is sent to Lichess.",
+      'Their moves you have no answer to are listed, the most repeated first. Tap one to add an answer.',
+      'Spar against them plays a game where they choose the moves they really play.',
     ],
   },
   analyse: {

@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { Activity, ByHand, DEFAULT_GOALS, Goals, Timed, addTo, cleanGoals, countedSeconds, mergeActivity } from './activity';
 import type { Plan } from './plan';
 import { dayKey } from './practice';
+import { Tournament, cleanTournament } from './tournament';
 
 /** Keeps the record of training, the goals and today's plan, on the phone only. */
 
@@ -14,9 +15,10 @@ export interface Training {
   activity: Activity;
   goals: Goals;
   plan: Plan | null;
+  tournament: Tournament | null;
 }
 
-let state: Training = { activity: {}, goals: DEFAULT_GOALS, plan: null };
+let state: Training = { activity: {}, goals: DEFAULT_GOALS, plan: null, tournament: null };
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -31,7 +33,7 @@ void AsyncStorage.getItem(KEY)
   .then((raw) => {
     if (!raw) return;
     const saved = JSON.parse(raw) as Partial<Training>;
-    state = { activity: mergeActivity(saved.activity ?? {}, state.activity), goals: cleanGoals(saved.goals), plan: saved.plan ?? null };
+    state = { activity: mergeActivity(saved.activity ?? {}, state.activity), goals: cleanGoals(saved.goals), plan: saved.plan ?? null, tournament: cleanTournament(saved.tournament) };
   })
   .catch(() => {})
   .finally(() => {
@@ -54,11 +56,12 @@ export const currentTraining = () => state;
 
 export const setPlan = (plan: Plan) => set({ plan });
 export const setGoals = (change: Partial<Goals>) => set({ goals: { ...state.goals, ...change } });
+export const setTournament = (tournament: Tournament | null) => set({ tournament });
 export const addByHand = (day: string, field: ByHand, amount: number) => set({ activity: addTo(state.activity, day, field, amount) });
 
-/** From a backup: adds its days, and takes its goals if it has any. */
-export const addTraining = (activity: Activity = {}, goals?: Goals) =>
-  set({ activity: mergeActivity(state.activity, activity), ...(goals ? { goals } : {}) });
+/** From a backup: adds its days, and takes its goals and tournament if it has any. */
+export const addTraining = (activity: Activity = {}, goals?: Goals, tournament?: Tournament | null) =>
+  set({ activity: mergeActivity(state.activity, activity), ...(goals ? { goals } : {}), ...(tournament ? { tournament } : {}) });
 
 // Time in the app. It runs from touch to touch while a screen that counts is open.
 

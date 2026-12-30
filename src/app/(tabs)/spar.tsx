@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,8 +9,11 @@ import { Board, uciToMove } from '../../components/Board';
 import { RatingSlider } from '../../components/RatingSlider';
 import { SparReview, eventText } from '../../components/SparReview';
 import { LockableScrollView } from '../../components/ScrollLock';
-import { Button, Card, HelpButton, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
+import { Button, Card, HelpButton, Icon, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
 import { useEngine } from '../../engine/EngineProvider';
+import { positionKey } from '../../lib/lichess';
+import { Habits, habitsOf, usualRating } from '../../lib/opponent';
+import { useOpponents } from '../../lib/opponentService';
 import { SIDE_IDS, SIDE_NAMES, groupStart, openingGroups } from '../../lib/groups';
 import type { Check } from '../../lib/mistakes';
 import { MoveInput, START_FEN, Side, moveLabel } from '../../lib/repertoire';
@@ -23,6 +27,7 @@ import {
   bookPool,
   engineMove,
   engineStrength,
+  nearestRating,
   opponentChoice,
   ratingScales,
   resultOf,
@@ -44,6 +49,8 @@ const BOOK_THINK_MS = 450;
 
 interface Game {
   side: Side;
+  /** The real player it copies, if any. */
+  opponent?: { name: string; habits: Habits };
   /** The opening chosen, or null for random. */
   opening: string | null;
   trunk: string[];
@@ -67,14 +74,38 @@ function Spar() {
   const [reviewing, setReviewing] = useState(false);
   const book = useBookState();
 
+  // Whom to play: someone from the opponents, or null for Lichess players in general.
+  const { opponent: asked } = useLocalSearchParams<{ opponent?: string }>();
+  const { list: opponents } = useOpponents();
+  const [opponentId, setOpponentId] = useState<string | null>(null);
+  const [colour, setColour] = useState<Side | null>(null);
+  const opponent = opponents.find((o) => o.id === opponentId);
+  const choose = useCallback(
+    (id: string | null) => {
+      setOpponentId(id);
+      const usual = usualRating(opponents.find((o) => o.id === id)?.games ?? []);
+      if (usual) setRating(nearestRating(usual));
+    },
+    [opponents],
+  );
+  useEffect(() => {
+    if (!asked || !opponents.some((o) => o.id === asked)) return;
+    setReviewing(false);
+    setGame(null);
+    choose(asked);
+    router.setParams({ opponent: undefined });
+  }, [asked, opponents, choose]);
+
   const start = useCallback(() => {
     const sides = (['w', 'b'] as const).filter((s) => groups.some((g) => g.group.side === s));
-    const picked = groups.find((g) => g.key === choice);
-    const side: Side | undefined = picked ? picked.group.side : sides[Math.floor(Math.random() * sides.length)];
+    const picked = opponent ? undefined : groups.find((g) => g.key === choice);
+    const wanted = opponent && colour && sides.includes(colour) ? colour : undefined;
+    const side: Side | undefined = picked ? picked.group.side : (wanted ?? sides[Math.floor(Math.random() * sides.length)]);
     if (!side) return;
     const rep = get(SIDE_IDS[side])!;
     setGame({
       side,
+      opponent: opponent && { name: opponent.name, habits: habitsOf(opponent.games, side === 'w' ? 'b' : 'w') },
       opening: picked?.title ?? null,
       trunk: picked ? trunkTo(rep, groupStart(rep, picked.group)) : [],
       rating,
@@ -82,7 +113,7 @@ function Spar() {
       track: startTrack(rep),
       checks: {},
     });
-  }, [groups, choice, rating, get]);
+  }, [groups, choice, rating, get, opponent, colour]);
 
   const saveCheck = useCallback((ply: number, check: Check) => setGame((g) => g && { ...g, checks: { ...g.checks, [ply]: check } }), []);
 
@@ -123,19 +154,49 @@ function Spar() {
           </Card>
         ) : (
           <>
-            <SectionLabel>Opening</SectionLabel>
+            <SectionLabel>Opponent</SectionLabel>
             <Card style={styles.list}>
-              <Choice label="Random" detail="Any of your lines, as White or Black" on={choice === RANDOM} onPress={() => setChoice(RANDOM)} />
-              {groups.map((g) => (
-                <Choice
-                  key={g.key}
-                  label={g.title}
-                  side={g.group.side}
-                  on={choice === g.key}
-                  onPress={() => setChoice(g.key)}
-                />
+              <Choice label="Lichess players" detail="The moves people play most" on={!opponent} onPress={() => choose(null)} />
+              {opponents.map((o) => (
+                <Choice key={o.id} label={o.name} detail={`Their own openings, from ${o.games.length} games`} person on={o.id === opponentId} onPress={() => choose(o.id)} />
               ))}
             </Card>
+            <Button
+              title={opponent ? `What ${opponent.name} plays` : 'Add a real opponent'}
+              kind="secondary"
+              icon={opponent ? icons.games : icons.add}
+              onPress={() => router.push(opponent ? `/opponent?id=${opponent.id}` : '/opponent')}
+            />
+
+            {opponent ? (
+              <>
+                <SectionLabel>You play</SectionLabel>
+                <Card style={styles.list}>
+                  <Choice label="Either colour" on={!colour} onPress={() => setColour(null)} />
+                  {(['w', 'b'] as const)
+                    .filter((s) => groups.some((g) => g.group.side === s))
+                    .map((s) => (
+                      <Choice key={s} label={SIDE_NAMES[s]} side={s} on={colour === s} onPress={() => setColour(s)} />
+                    ))}
+                </Card>
+              </>
+            ) : (
+              <>
+                <SectionLabel>Opening</SectionLabel>
+                <Card style={styles.list}>
+                  <Choice label="Random" detail="Any of your lines, as White or Black" on={choice === RANDOM} onPress={() => setChoice(RANDOM)} />
+                  {groups.map((g) => (
+                    <Choice
+                      key={g.key}
+                      label={g.title}
+                      side={g.group.side}
+                      on={choice === g.key}
+                      onPress={() => setChoice(g.key)}
+                    />
+                  ))}
+                </Card>
+              </>
+            )}
 
             <SectionLabel>Opponent strength</SectionLabel>
             <Card style={{ gap: space.sm }}>
@@ -153,9 +214,10 @@ function Spar() {
                 accessibilityLabel="Opponent strength"
               />
               <Text style={styles.note}>
-                While you are in your lines the opponent plays real moves, as often as{' '}
-                {rating >= 2000 ? 'players rated 2000+' : 'Lichess players'} choose them. Once you are out of them, Stockfish
-                plays at about this strength. The other sites' ratings are a rough guide.
+                {opponent
+                  ? `${opponent.name}'s own moves come first, as often as they play them. Once you are past those and your lines, Stockfish plays at about this strength.`
+                  : `While you are in your lines the opponent plays real moves, as often as ${rating >= 2000 ? 'players rated 2000+' : 'Lichess players'} choose them. Once you are out of them, Stockfish plays at about this strength.`}{' '}
+                The other sites' ratings are a rough guide.
               </Text>
             </Card>
             {book.kind !== 'ready' ? (
@@ -234,9 +296,6 @@ function GameView({
   // The opponent's moves.
   useEffect(() => {
     if (over || userTurn) return;
-    if (game.track.nodeId === null && engine.status !== 'ready') return;
-    const my = ++gen.current;
-    setThinking(true);
     const rand = Math.random;
     const choice = opponentChoice({
       rep,
@@ -247,7 +306,11 @@ function GameView({
       lookup,
       pool,
       rand,
+      habits: game.opponent?.habits,
     });
+    if (choice.kind === 'engine' && engine.status !== 'ready') return;
+    const my = ++gen.current;
+    setThinking(true);
     let cancelled = false;
     const done = (uci?: string) => {
       if (cancelled || my !== gen.current) return;
@@ -312,7 +375,9 @@ function GameView({
   const last = game.moves[game.moves.length - 1];
   const scales = ratingScales(game.rating);
   const inLines = game.track.nodeId !== null;
-  const title = game.opening ?? `Random · ${SIDE_NAMES[game.side]}`;
+  const title = game.opponent ? `${game.opponent.name} · you are ${SIDE_NAMES[game.side]}` : (game.opening ?? `Random · ${SIDE_NAMES[game.side]}`);
+  // Whether they have been here before, for as long as their games last.
+  const theirMoves = !!game.opponent && (game.opponent.habits.has(positionKey(fen)) || (userTurn && game.moves.length > 0 && game.opponent.habits.has(positionKey(game.moves[game.moves.length - 2]?.fen ?? START_FEN))));
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -351,7 +416,7 @@ function GameView({
           <Text style={styles.sub}>
             {inLines
               ? `In your lines · ${game.track.knew} ${game.track.knew === 1 ? 'move' : 'moves'} from memory`
-              : `Out of your lines · Stockfish plays now (${game.track.knew} ${game.track.knew === 1 ? 'move' : 'moves'} from memory)`}
+              : `Out of your lines · ${theirMoves ? `still ${game.opponent!.name}'s moves` : 'Stockfish plays now'} (${game.track.knew} ${game.track.knew === 1 ? 'move' : 'moves'} from memory)`}
           </Text>
         </View>
 
@@ -443,10 +508,10 @@ function EventRow({ event }: { event: SparEvent }) {
   );
 }
 
-function Choice({ label, detail, side, on, onPress }: { label: string; detail?: string; side?: Side; on: boolean; onPress: () => void }) {
+function Choice({ label, detail, side, person, on, onPress }: { label: string; detail?: string; side?: Side; person?: boolean; on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[styles.choice, on && styles.choiceOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
-      {side ? <SideDot side={side} /> : <Text style={styles.dice}>🎲</Text>}
+      {side ? <SideDot side={side} /> : person ? <Icon name={icons.opponent} size={14} color={colors.muted} /> : <Text style={styles.dice}>🎲</Text>}
       <View style={{ flex: 1 }}>
         <Text style={[type.body, on && { fontWeight: '700' }]}>{label}</Text>
         {detail ? <Text style={styles.note}>{detail}</Text> : null}

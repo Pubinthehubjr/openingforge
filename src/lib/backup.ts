@@ -1,6 +1,7 @@
 import { Activity, Goals, cleanActivity, cleanGoals } from './activity';
 import { Practice, practiceFrom } from './practice';
 import { CardState, MoveNode, ROOT_ID, Repertoire, countUserMoves, newId } from './repertoire';
+import { Tournament, cleanTournament } from './tournament';
 
 /**
  * Backup files: one JSON file with every repertoire, its move tree, notes and drill progress.
@@ -25,6 +26,7 @@ export interface BackupFile {
   /** Time spent, and games and puzzles added by hand. Backups from earlier versions have none. */
   activity?: Activity;
   goals?: Goals;
+  tournament?: Tournament | null;
 }
 
 export interface BackupSummary {
@@ -35,8 +37,8 @@ export interface BackupSummary {
 
 export class BackupError extends Error {}
 
-export function createBackup(repertoires: Repertoire[], appVersion: string, now = Date.now(), practice?: Practice, activity?: Activity, goals?: Goals): BackupFile {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now, appVersion, repertoires, practice, activity, goals };
+export function createBackup(repertoires: Repertoire[], appVersion: string, now = Date.now(), practice?: Practice, activity?: Activity, goals?: Goals, tournament?: Tournament | null): BackupFile {
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now, appVersion, repertoires, practice, activity, goals, tournament };
 }
 
 export function backupToText(backup: BackupFile): string {
@@ -126,6 +128,7 @@ export function parseBackup(text: string): BackupFile {
     practice,
     activity: cleanActivity(data.activity),
     goals: isObject(data.goals) ? cleanGoals(data.goals) : undefined,
+    tournament: cleanTournament(data.tournament),
   };
 }
 

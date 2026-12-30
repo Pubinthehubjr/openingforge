@@ -6,13 +6,15 @@ import { AddActivitySheet, Stepper } from '../../components/AddActivitySheet';
 import { withBook } from '../../components/BookGate';
 import { useToday } from '../../components/PlanCard';
 import { StreakCard } from '../../components/StreakCard';
-import { Button, Card, ProgressBar, ScreenTitle, SectionLabel, icons } from '../../components/ui';
+import { TournamentSheet } from '../../components/TournamentCard';
+import { Button, Card, ListGroup, ListRow, ProgressBar, ScreenTitle, SectionLabel, icons } from '../../components/ui';
 import { ActivityWeek, activityWeek, duration } from '../../lib/activity';
 import { FOLLOW_GAMES, followedMoves } from '../../lib/gameScan';
 import { refreshGames, useGames, useScan } from '../../lib/gamesService';
 import { openingGroups } from '../../lib/groups';
 import { weekOf } from '../../lib/practice';
 import { usePractice } from '../../lib/practiceService';
+import { countdown, phaseOf } from '../../lib/tournament';
 import { trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
 import { setGoals, useTraining } from '../../lib/trainingService';
@@ -29,6 +31,7 @@ function Progress() {
   const scan = useScan();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [planning, setPlanning] = useState(false);
   useFocusEffect(useCallback(() => refreshGames(), []));
 
   const [week, before] = useMemo(() => {
@@ -81,6 +84,23 @@ function Progress() {
           <Button title={editing ? 'Done' : 'Change goals'} kind="secondary" onPress={() => setEditing(!editing)} />
         </Card>
 
+        <SectionLabel>Tournament</SectionLabel>
+        {phaseOf(training.tournament, day) ? (
+          <ListGroup>
+            <ListRow
+              icon={icons.tournament}
+              title={training.tournament!.name}
+              detail={countdown(training.tournament!.day, day)}
+              onPress={() => setPlanning(true)}
+              last
+            />
+          </ListGroup>
+        ) : (
+          <ListGroup>
+            <ListRow icon={icons.tournament} title="Add a tournament" onPress={() => setPlanning(true)} last />
+          </ListGroup>
+        )}
+
         <StreakCard />
 
         {followed ? (
@@ -106,6 +126,7 @@ function Progress() {
           </>
         ) : null}
       </ScrollView>
+      <TournamentSheet visible={planning} onClose={() => setPlanning(false)} tournament={training.tournament} today={day} />
       <AddActivitySheet visible={adding} onClose={() => setAdding(false)} lichess={!!games.username} />
     </SafeAreaView>
   );

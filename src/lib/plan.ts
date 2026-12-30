@@ -3,6 +3,7 @@ import { Departure, practisedSince } from './gameScan';
 import { Repertoire, Side, isUserMove } from './repertoire';
 import { isDue } from './srs';
 import { minutesFor, trainRows } from './stats';
+import type { Phase } from './tournament';
 import { TROUBLE_DRILL, spotLines, troubleSpots } from './trouble';
 
 /**
@@ -17,9 +18,10 @@ export interface PlanTask {
    * - "trouble": moves that keep going wrong in drills;
    * - "due": lines due for review;
    * - "gap": a common move with no answer yet;
+   * - "refresh": before a tournament, lines that would fall due by the day;
    * - "opening": with nothing more pressing, the opening left alone the longest.
    */
-  kind: 'missed' | 'trouble' | 'due' | 'gap' | 'opening';
+  kind: 'missed' | 'trouble' | 'due' | 'gap' | 'refresh' | 'opening';
   /** Positions for "missed" and "gap", the user's moves for "trouble", the ends of lines for the rest. */
   targets: { side: Side; id: string }[];
   /** For "gap": the opponent's move to answer, if that is what is missing. */
@@ -35,6 +37,8 @@ export interface Plan {
   /** Local date. */
   day: string;
   minutes: number;
+  /** What it was made for, if there is a tournament coming. */
+  phase?: Phase | null;
   tasks: PlanTask[];
 }
 
@@ -67,13 +71,14 @@ const ends = (lines: DrillLine[]) => lines.map((l) => ({ side: l.side, id: leafO
 
 /**
  * Picks the day's tasks. `keep` are tasks already begun, for when the user changes how long they have:
- * they stay, and the rest of the time is filled again.
+ * they stay, and the rest of the time is filled again. Before a tournament, `phase` says what matters most and
+ * `by` is when it starts.
  */
 export function makeTasks(
   reps: Repertoire[],
-  opts: { minutes: number; departures?: Departure[]; gap?: NextGap | null; keep?: PlanTask[]; now?: number },
+  opts: { minutes: number; departures?: Departure[]; gap?: NextGap | null; keep?: PlanTask[]; now?: number; phase?: Phase | null; by?: number },
 ): PlanTask[] {
-  const { minutes, departures = [], gap, keep = [], now = Date.now() } = opts;
+  const { minutes, departures = [], gap, keep = [], now = Date.now(), phase = null, by } = opts;
   const tasks = [...keep];
   let left = minutes - keep.reduce((n, t) => n + t.minutes, 0);
   const room = (kind: PlanTask['kind']) => tasks.length < MAX_TASKS && !tasks.some((t) => t.kind === kind) && (left > 0 || tasks.length === 0);
@@ -97,6 +102,13 @@ export function makeTasks(
     });
   }
 
+  const addGap = () => {
+    if (!gap || phase === 'refresh' || !room('gap') || (left < GAP_MINUTES && tasks.length > 0)) return;
+    add({ kind: 'gap', targets: [{ side: gap.side, id: gap.nodeId }], uci: gap.uci, about: gap.title, minutes: GAP_MINUTES });
+  };
+  // With weeks to go, learning something new is worth more than anything but the mistakes already made.
+  if (phase === 'build') addGap();
+
   const already = new Set(tasks.flatMap((t) => (t.kind === 'missed' ? t.targets.flatMap(({ side, id }) => answersAt(repOf(reps, side)!, id).map((c) => side + c)) : [])));
   const spots = troubleSpots(reps).filter((s) => !already.has(s.side + s.nodeId));
   if (room('trouble') && spots.length) {
@@ -116,15 +128,22 @@ export function makeTasks(
     .sort((a, b) => a.at - b.at)
     .map((d) => d.line);
   if (room('due') && due.length) {
-    const some = fitting(due, left - (gap && tasks.length < MAX_TASKS - 1 && left >= 5 ? GAP_MINUTES : 0));
+    const some = fitting(due, left - (gap && phase !== 'refresh' && !tasks.some((t) => t.kind === 'gap') && tasks.length < MAX_TASKS - 1 && left >= 5 ? GAP_MINUTES : 0));
     add({ kind: 'due', targets: ends(some), minutes: minutesFor(some) });
   }
 
-  if (gap && room('gap') && (left >= GAP_MINUTES || tasks.length === 0)) {
-    add({ kind: 'gap', targets: [{ side: gap.side, id: gap.nodeId }], uci: gap.uci, about: gap.title, minutes: GAP_MINUTES });
+  addGap();
+
+  if (phase === 'refresh' && by && room('refresh')) {
+    const dueNow = new Set(due.map((l) => l.side + leafOf(l)));
+    const soon = reps.flatMap((rep) => dueLines(rep, by)).filter((l) => !dueNow.has(l.side + leafOf(l)));
+    if (soon.length) {
+      const some = fitting(soon, left);
+      add({ kind: 'refresh', targets: ends(some), minutes: minutesFor(some) });
+    }
   }
 
-  if (!tasks.some((t) => t.kind === 'due') && room('opening')) {
+  if (!tasks.some((t) => t.kind === 'due' || t.kind === 'refresh') && room('opening')) {
     const oldest = trainRows(reps, now)[0];
     const lines = oldest ? allLines(oldest.opening.view) : [];
     if (lines.length) {
@@ -155,7 +174,7 @@ export function remaining(task: PlanTask, reps: Repertoire[], now = Date.now()):
       }
       default: {
         if ((rep.trained?.[id] ?? 0) >= task.since) return false;
-        if (task.kind === 'opening') return true;
+        if (task.kind !== 'due') return true;
         // Its due moves may have been drilled on another line that has them.
         const line = allLines(rep).find((l) => leafOf(l) === id);
         return !!line && line.path.some((m) => isUserMove(rep, m) && isDue(rep.cards[m], now));
@@ -190,6 +209,8 @@ export function taskTitle(task: PlanTask): string {
       return `Review ${count('line', 'lines')}`;
     case 'gap':
       return 'Fill your next gap';
+    case 'refresh':
+      return `Refresh ${count('line', 'lines')} before your tournament`;
     case 'opening':
       return `Drill ${count('line', 'lines')} you haven't seen lately`;
   }

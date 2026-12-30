@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import type { BookMove } from '../book/appBook';
 import type { Pool } from '../book/bookView';
 import { Check, levelOf } from './mistakes';
+import { Habits, habitMove } from './opponent';
 import { ROOT_ID, Repertoire, Side, pathTo, turnOf } from './repertoire';
 
 /**
@@ -94,6 +95,10 @@ export function engineMove(lines: string[], strength: EngineStrength, rand: () =
   return lines[0];
 }
 
+/** A Lichess rating as the nearest strength on offer. */
+export const nearestRating = (lichess: number) =>
+  Math.max(RATING_MIN, Math.min(RATING_MAX, Math.round(lichess / RATING_STEP) * RATING_STEP));
+
 // ---- The opponent's moves from the book ----
 
 /** A move chosen at random, as often as the book's games chose it. */
@@ -113,6 +118,8 @@ type Lookup = (fen: string) => BookMove[] | null | undefined;
 export type OpponentChoice =
   /** A fixed move to reach the chosen opening. */
   | { kind: 'trunk'; uci: string }
+  /** A move the real player being copied has played here. */
+  | { kind: 'habit'; uci: string }
   /** A move from the book, or from your prepared replies if the book lacks the position. */
   | { kind: 'book'; uci: string }
   /** Out of your lines: ask Stockfish. */
@@ -133,8 +140,12 @@ export function opponentChoice(opts: {
   lookup: Lookup;
   pool: Pool;
   rand: () => number;
+  /** What the real player being copied plays, if there is one. They come before anything else. */
+  habits?: Habits;
 }): OpponentChoice {
-  const { rep, nodeId, fen, ply, trunk, lookup, pool, rand } = opts;
+  const { rep, nodeId, fen, ply, trunk, lookup, pool, rand, habits } = opts;
+  const theirs = habits && habitMove(habits, fen, rand);
+  if (theirs) return { kind: 'habit', uci: theirs };
   if (nodeId !== null && ply < trunk.length) return { kind: 'trunk', uci: trunk[ply] };
   const node = nodeId !== null ? rep.nodes[nodeId] : undefined;
   if (!node || node.children.length === 0) return { kind: 'engine' };
