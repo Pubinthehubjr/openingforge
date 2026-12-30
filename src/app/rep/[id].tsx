@@ -19,6 +19,7 @@ import { useBookState } from '../../book/bookStore';
 import { AutocompleteCard } from '../../components/AutocompleteCard';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { BookPanel } from '../../components/BookPanel';
+import { headerRight } from '../../components/headerRight';
 import { LockableScrollView } from '../../components/ScrollLock';
 import { Button, HelpButton, Icon, IconName, icons } from '../../components/ui';
 import { EvalBar } from '../../components/EvalBar';
@@ -240,7 +241,7 @@ export default function RepertoireEditor() {
       <Stack.Screen
         options={{
           title: name ? openingTitle(name, rep.side, both) : all ? `All ${SIDE_NAMES[rep.side]} lines` : `New ${SIDE_NAMES[rep.side]} line`,
-          headerRight: () => (
+          ...headerRight(
             <View style={styles.header}>
               <HelpButton page="rep/[id]" />
               <Pressable

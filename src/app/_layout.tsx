@@ -9,6 +9,7 @@ import { GamesSync } from '../lib/gamesService';
 import { PracticeSync } from '../lib/practiceService';
 import { ReminderSync } from '../lib/reminderService';
 import { RepertoireStoreProvider } from '../lib/store';
+import { headerRight } from '../components/headerRight';
 import { HelpButton } from '../components/ui';
 import { colors } from '../theme';
 
@@ -33,7 +34,7 @@ export default function RootLayout() {
                 headerTitleStyle: { color: colors.text, fontWeight: '600' },
                 headerBackButtonDisplayMode: 'minimal',
                 contentStyle: { backgroundColor: colors.bg },
-                headerRight: () => <HelpButton page={route.name} />,
+                ...headerRight(<HelpButton page={route.name} />),
               })}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
