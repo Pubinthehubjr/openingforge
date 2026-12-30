@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { withBook } from '../../components/BookGate';
 import { getBook, useBookState } from '../../book/bookStore';
 import { Board, uciToMove } from '../../components/Board';
+import { CopyPgn } from '../../components/CopyPgn';
 import { OpponentSearch } from '../../components/OpponentSearch';
 import { RatingSlider } from '../../components/RatingSlider';
 import { SparReview, eventText } from '../../components/SparReview';
@@ -29,6 +30,7 @@ import {
   bookPool,
   engineMove,
   engineStrength,
+  gamePgn,
   nearestRating,
   opponentChoice,
   ratingScales,
@@ -68,6 +70,8 @@ interface Game {
   /** Stockfish's verdicts on your moves, by ply, filled in by the review. */
   checks: Record<number, Check>;
 }
+
+const pgnOf = (g: Game) => gamePgn({ side: g.side, opponent: g.opponent?.name, moves: g.moves, result: g.result, date: new Date() });
 
 export default withBook('Play', Spar);
 
@@ -143,6 +147,7 @@ function Spar() {
         onBack={() => setReviewing(false)}
         onAgain={again}
         onSettings={settings}
+        pgn={() => pgnOf(game)}
       />
     ) : (
       <GameView game={game} setGame={setGame} onNew={settings} onAgain={again} onReview={() => setReviewing(true)} />
@@ -222,7 +227,7 @@ function Spar() {
                   <Text style={styles.rating}>{scales.fide ?? 'Under 1400'}</Text>
                   <Text style={[type.headline, { textAlign: 'center' }]}>FIDE</Text>
                   <Text style={[type.callout, { textAlign: 'center' }]}>
-                    Lichess {scales.lichess} · Chess.com {scales.chesscom}
+                    Blitz: Lichess {scales.lichess} · Chess.com {scales.chesscom}
                   </Text>
                   <RatingSlider
                     value={rating}
@@ -428,6 +433,7 @@ function GameView({
   const last = game.moves[game.moves.length - 1];
   const scales = ratingScales(game.rating);
   const inLines = game.track.nodeId !== null;
+  const pgn = () => pgnOf(game);
   const title = game.opponent ? `${game.opponent.name} · you are ${SIDE_NAMES[game.side]}` : (game.opening ?? `Random · ${SIDE_NAMES[game.side]}`);
   // Whether they have been here before, for as long as their games last.
   const theirMoves = !!game.opponent && (game.opponent.habits.has(positionKey(fen)) || (userTurn && game.moves.length > 0 && game.opponent.habits.has(positionKey(game.moves[game.moves.length - 2]?.fen ?? START_FEN))));
@@ -455,17 +461,20 @@ function GameView({
         </View>
 
         <View style={styles.section}>
-          <Text style={[styles.status, over && { color: colors.accent }]}>
-            {over
-              ? `${OUTCOMES[game.result!.outcome]} ${game.result!.how}`
-              : thinking
-                ? 'Opponent is thinking…'
-                : !inLines && engine.status === 'loading'
-                  ? 'Starting Stockfish…'
-                  : userTurn
-                    ? 'Your move'
-                    : 'Opponent to move'}
-          </Text>
+          <View style={styles.statusRow}>
+            <Text style={[styles.status, { flex: 1 }, over && { color: colors.accent }]}>
+              {over
+                ? `${OUTCOMES[game.result!.outcome]} ${game.result!.how}`
+                : thinking
+                  ? 'Opponent is thinking…'
+                  : !inLines && engine.status === 'loading'
+                    ? 'Starting Stockfish…'
+                    : userTurn
+                      ? 'Your move'
+                      : 'Opponent to move'}
+            </Text>
+            {over && game.moves.length > 0 ? <CopyPgn pgn={pgn} /> : null}
+          </View>
           <Text style={styles.sub}>
             {inLines
               ? `In your lines · ${game.track.knew} ${game.track.knew === 1 ? 'move' : 'moves'} from memory`
@@ -515,6 +524,7 @@ function GameView({
                 onReview={leave(onReview)}
                 onAgain={leave(onAgain)}
                 onSettings={leave(onNew)}
+                pgn={pgn}
               />
             </View>
           </View>
@@ -538,17 +548,20 @@ function openingSummary({ knew, events }: SparTrack): string {
   return knew > 0 ? `${memory} You reached the end of them.` : memory;
 }
 
-function OverButtons({ canReview, onReview, onAgain, onSettings }: {
+function OverButtons({ canReview, onReview, onAgain, onSettings, pgn }: {
   canReview: boolean;
   onReview: () => void;
   onAgain: () => void;
   onSettings: () => void;
+  /** To offer copying the game too. */
+  pgn?: () => string;
 }) {
   return (
     <>
       <Button title="Review openings and mistakes" disabled={!canReview} onPress={onReview} />
       <Button title="Play again" kind="secondary" onPress={onAgain} />
       <Button title="Change settings" kind="ghost" onPress={onSettings} />
+      {canReview && pgn ? <CopyPgn pgn={pgn} /> : null}
     </>
   );
 }
@@ -599,6 +612,7 @@ const styles = StyleSheet.create({
   gameHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
   vs: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   section: { marginHorizontal: space.lg, marginTop: space.md },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   status: { color: colors.text, fontSize: 17, fontWeight: '700' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
   moves: { color: colors.muted, fontSize: 14, lineHeight: 21 },

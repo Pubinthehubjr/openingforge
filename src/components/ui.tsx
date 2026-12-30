@@ -29,6 +29,8 @@ export const icons = {
   flip: { ios: 'arrow.up.arrow.down', android: 'swap_vert' },
   random: { ios: 'shuffle', android: 'shuffle' },
   tick: { ios: 'checkmark', android: 'check' },
+  cross: { ios: 'xmark', android: 'close' },
+  copy: { ios: 'doc.on.doc', android: 'content_copy' },
   minus: { ios: 'minus', android: 'remove' },
   gap: { ios: 'puzzlepiece.fill', android: 'extension' },
   check: { ios: 'checkmark.circle.fill', android: 'check_circle' },

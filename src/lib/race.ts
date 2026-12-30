@@ -1,34 +1,68 @@
-import { DrillLine, shuffled } from './drill';
-import { Repertoire, isUserMove } from './repertoire';
+import { shuffled } from './drill';
+import { positionKey } from './lichess';
+import { Repertoire, Side, pathTo, turnOf } from './repertoire';
 
-/**
- * The 60-second race: play as many right moves from your lines as you can. A wrong one costs time and ends its line.
- */
+/** The 60-second race: one position after another from your lines, and any move you have saved there is right. */
 
 export const RACE_MS = 60_000;
-/** Taken off the clock for a wrong move. */
-export const PENALTY_MS = 3_000;
-/** The opponent answers this fast. */
-export const REPLY_MS = 180;
 
-/** The most right moves in one race, by what was raced: an opening's key, or ALL. */
+/** The most right answers in one race, by what was raced (see raceKey). */
 export type RaceBests = Record<string, number>;
 export const ALL = 'all';
 
+/** Scores from before races were single positions have no prefix. They can't be compared, so they are left alone. */
+export const raceKey = (id: string) => `positions:${id}`;
+
+export interface RacePosition {
+  side: Side;
+  /** The saved position's id. */
+  at: string;
+  fen: string;
+  /** The moves up to it. */
+  path: { san: string; uci: string }[];
+  /** The user's moves here, the first being their main one. */
+  answers: { san: string; uci: string }[];
+}
+
+/** One answer in a race. */
+export interface RaceAnswer {
+  position: RacePosition;
+  san: string;
+  right: boolean;
+}
+
 /**
- * Lines to race through, in random order. The moves they all begin with are played already, or every line would start
- * with the same ones. It stops before the first of the user's own moves that any line still has to itself.
+ * Every position where the user has a move saved, or only those on some lines (see Group.nodes). A position reached
+ * in several ways is one position, and a move saved after any of them is right.
  */
-export function raceLines(reps: Repertoire[], lines: DrillLine[], rand: () => number = Math.random): DrillLine[] {
-  return shuffled(lines, rand).map((l) => {
-    const rep = reps.find((r) => r.side === l.side)!;
-    const same = lines.filter((x) => x.side === l.side);
-    let shared = 0;
-    if (same.length > 1) while (same.every((x) => x.path[shared] !== undefined && x.path[shared] === l.path[shared])) shared++;
-    // Always leave a move to play, with the opponent's before it shown.
-    const lastMine = l.path.reduce((at, id, i) => (isUserMove(rep, id) ? i : at), 0);
-    return { ...l, from: 0, start: Math.max(0, Math.min(shared, lastMine) - 1) };
-  });
+export function racePositions(rep: Repertoire, within?: Set<string>): RacePosition[] {
+  const found = new Map<string, { at?: string; answers: Map<string, { san: string; uci: string }> }>();
+  // Moves on the lines being raced come first: they are the ones to show.
+  for (const own of within ? [true, false] : [true]) {
+    for (const n of Object.values(rep.nodes)) {
+      if (n.children.length === 0 || turnOf(n.fen) !== rep.side) continue;
+      const moves = n.children.filter((c) => !within || within.has(c) === own);
+      if (moves.length === 0) continue;
+      const key = positionKey(n.fen);
+      let p = found.get(key);
+      if (!p) found.set(key, (p = { answers: new Map() }));
+      if (own) p.at ??= n.id;
+      for (const c of moves) {
+        const { san, uci } = rep.nodes[c];
+        if (!p.answers.has(uci)) p.answers.set(uci, { san, uci });
+      }
+    }
+  }
+  return [...found.values()].flatMap(({ at, answers }) =>
+    at ? [{ side: rep.side, at, fen: rep.nodes[at].fen, path: pathTo(rep, at).map(({ san, uci }) => ({ san, uci })), answers: [...answers.values()] }] : [],
+  );
+}
+
+/** The positions in a new random order, not starting with the one just played. */
+export function raceOrder(positions: RacePosition[], last?: RacePosition, rand: () => number = Math.random): RacePosition[] {
+  const order = shuffled(positions, rand);
+  if (order.length > 1 && order[0] === last) order.push(order.shift()!);
+  return order;
 }
 
 /** Keeps the better of two records, as when restoring a backup. */

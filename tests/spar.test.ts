@@ -17,6 +17,7 @@ import {
   opponentChoice,
   pickBookMove,
   pliesToCheck,
+  gamePgn,
   ratingScales,
   resultOf,
   reviewMoments,
@@ -67,8 +68,9 @@ test('ratings: rough equivalents rise with the slider, FIDE from 1400', () => {
     if (s.fide !== null) assert.ok(s.fide >= 1400 && (prev.fide === null || s.fide >= prev.fide));
     prev = s;
   }
-  assert.equal(ratingScales(1400).fide, null);
-  assert.equal(ratingScales(2000).fide, 1700);
+  assert.equal(ratingScales(1200).fide, null);
+  assert.deepEqual(ratingScales(1300), { lichess: 1300, chesscom: 800, fide: 1400 });
+  assert.deepEqual(ratingScales(2000), { lichess: 2000, chesscom: 1900, fide: 1850 });
   assert.equal(bookPool(1900), 'all');
   assert.equal(bookPool(2000), 'strong');
 });
@@ -194,4 +196,20 @@ test('a finished game has a result from your side', () => {
   const fens = [shuffle.fen()];
   for (const m of ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'Nf3', 'Nf6', 'Ng1', 'Ng8']) (shuffle.move(m), fens.push(shuffle.fen()));
   assert.equal(resultOf(new Chess(shuffle.fen()), 'w', fens)?.how, 'by repetition');
+});
+
+test('a game copied as PGN can be read back, with the right result', () => {
+  const moves = ['f3', 'e5', 'g4', 'Qh4#'].map((san) => ({ san }));
+  const date = new Date(2026, 11, 30, 12);
+  const pgn = gamePgn({ side: 'b', moves, result: { outcome: 'win', how: 'by checkmate' }, date });
+  const back = new Chess();
+  back.loadPgn(pgn);
+  assert.deepEqual(back.history(), moves.map((m) => m.san));
+  const h = back.getHeaders();
+  assert.deepEqual([h.Date, h.White, h.Black, h.Result], ['2026.12.30', 'OpeningForge', 'Me', '0-1']);
+  assert.ok(pgn.trim().endsWith('0-1'));
+  // Resigning ends it before the board does.
+  const short = gamePgn({ side: 'w', opponent: 'Someone', moves: moves.slice(0, 2), result: { outcome: 'loss', how: 'by resigning' }, date });
+  assert.match(short, /\[Black "OpeningForge \(as Someone\)"\]/);
+  assert.ok(short.trim().endsWith('0-1'));
 });

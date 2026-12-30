@@ -23,7 +23,7 @@ export const HELP = {
       'The big play button drills every line that is due. Each move comes back just before you would forget it.',
       'Or choose Drill, Punish or Race, then tap an opening, or All openings for a random mix. The ring shows how much of it you have learned.',
       'Punish plays mistakes that real people make in an opening, for you to punish.',
-      'Race gives you 60 seconds to play as many right moves as you can.',
+      'Race gives you 60 seconds to find your move in as many positions as you can.',
       'The list icon beside an opening drills just one of its variations.',
     ],
   },
@@ -42,7 +42,7 @@ export const HELP = {
       'Play a game that starts in one of your openings.',
       'While you are in your lines, the opponent plays what real people play. After that it is Stockfish, at the strength you choose.',
       'Someone specific copies a real player: enter their Lichess username to face the openings they play.',
-      'Strength is shown as a FIDE rating, with rough Lichess and Chess.com equivalents below. FIDE ratings start at 1400.',
+      'Strength is shown as a FIDE rating, with rough Lichess and Chess.com blitz equivalents below. FIDE ratings start at 1400.',
       'Afterwards you can review where you left your lines and what went wrong.',
     ],
   },
@@ -51,7 +51,7 @@ export const HELP = {
     points: [
       'Play your moves as you would in a real game. The opponent answers by itself.',
       'Below the board you can see whether you are still in your lines.',
-      'When it ends, review it to see where you left your lines and any mistakes.',
+      'When it ends, review it to see where you left your lines and any mistakes, or copy it as a PGN.',
     ],
   },
   review: {
@@ -93,8 +93,9 @@ export const HELP = {
   'race/[id]': {
     title: '60-second race',
     points: [
-      'Play as many right moves from your lines as you can before the time runs out.',
-      'A wrong move costs 3 seconds, shows you the right one and moves on to another line.',
+      'You get one position after another from your lines. Play your move, and the next position comes up by itself.',
+      'Any move you have saved in that position is right. Anything else is a cross, and you move on.',
+      'Afterwards, tap a tick or a cross to go back to that position, with a hint or the answer if you need it.',
       'Racing does not change when your lines are due, so go as fast as you like.',
     ],
   },

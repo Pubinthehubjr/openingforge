@@ -6,7 +6,7 @@ import { backupToText, createBackup, parseBackup } from '../src/lib/backup';
 import { allLines, linesEnding } from '../src/lib/drill';
 import { emptySide, findGroup, groupView } from '../src/lib/groups';
 import { mergeRecords } from '../src/lib/punishRound';
-import { mergeBests, raceLines } from '../src/lib/race';
+import { mergeBests, raceOrder, racePositions } from '../src/lib/race';
 import { ROOT_ID, Repertoire, Side, addMove, isUserMove } from '../src/lib/repertoire';
 import { RECOMMENDED, linesOf } from '../src/lib/recommended';
 import { variationsOf } from '../src/lib/variations';
@@ -63,17 +63,33 @@ test('drilling chosen lines plays only those', () => {
   assert.equal(linesEnding(view, ['gone']).length, 0);
 });
 
-test('a race starts where the lines part, and always leaves a move to play', () => {
-  const lines = allLines(groupView(caro, group));
-  for (const l of raceLines([caro], lines, () => 0.5)) {
-    assert.ok(l.start! >= 3, 'not from 1. e4 each time');
-    assert.ok(l.path.slice(l.start).some((id) => isUserMove(caro, id)));
+test('a race asks for any saved move in a position, however it was reached', () => {
+  const all = racePositions(caro);
+  assert.ok(all.every((p) => p.side === 'b' && p.fen.split(' ')[1] === 'b' && p.answers.length > 0));
+  assert.deepEqual(all.find((p) => p.path.length === 5 && p.path[4].san === 'e5')!.answers.map((m) => m.san), ['Bf5']);
+  // Two moves saved in the same place are both right.
+  const two = build('w', 'e4 e5 Nf3', 'e4 e5 Bc4');
+  assert.deepEqual(racePositions(two).map((p) => p.answers.map((m) => m.san)), [['e4'], ['Nf3', 'Bc4']]);
+  // The same position by two routes, with a move saved after each.
+  const routes = build('w', 'd4 d5 c4 e6 Nc3', 'c4 e6 d4 d5 Nf3');
+  const met = racePositions(routes).filter((p) => p.path.length === 4);
+  assert.deepEqual(met.map((p) => p.answers.map((m) => m.san)), [['Nc3', 'Nf3']]);
+});
+
+test('racing one opening keeps to its positions, but other saved moves in them are still right', () => {
+  const rep = build('w', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4', 'e4 c5 Nf3');
+  const italian = findGroup(rep, 'Italian Game')!;
+  const asked = racePositions(rep, italian.nodes);
+  assert.deepEqual(asked.map((p) => p.answers.map((m) => m.san)), [['e4'], ['Nf3'], ['Bc4', 'Bb5'], ['c3']]);
+});
+
+test('a race does not repeat a position straight away', () => {
+  const positions = racePositions(caro);
+  for (let i = 0; i < 20; i++) {
+    const order = raceOrder(positions, positions[0]);
+    assert.notEqual(order[0], positions[0]);
+    assert.equal(new Set(order).size, positions.length);
   }
-  const one = build('w', 'e4 e5 Nf3');
-  assert.equal(raceLines([one], allLines(one))[0].start, 0, 'a line alone is played from the start');
-  // One line ends where another goes on.
-  const nested = build('w', 'e4 e5 Nf3', 'e4 e5 Nf3 Nc6 Bb5', 'e4 e5 Nf3 d6 d4');
-  for (const l of raceLines([nested], allLines(nested))) assert.ok(l.path.slice(l.start).some((id) => isUserMove(nested, id)));
 });
 
 test('backups keep race scores and Punish progress, and merging keeps the best and the latest', () => {

@@ -1,6 +1,6 @@
 import { Chess, Square } from 'chess.js';
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, BackHandler, Easing, GestureResponderEvent, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Line, Marker, Path, SvgXml } from 'react-native-svg';
 import { MoveInput, Side } from '../lib/repertoire';
 import type { BoardTheme } from '../lib/boardThemes';
@@ -32,7 +32,7 @@ interface Props {
   arrows?: Arrow[];
   /** Squares to tint, for example to show a wrong answer. */
   marks?: Record<string, string>;
-  /** Show the a-h and 1-8 labels. Turn off for small previews. */
+  /** Show the a-h and 1-8 labels. Turn off for small previews, which also lets touches through to what is behind. */
   coordinates?: boolean;
   /** Board colours to show instead of the chosen ones. */
   theme?: BoardTheme;
@@ -58,6 +58,8 @@ function slides(after: Chess, { from, to }: { from: string; to: string }): { fro
 
 /** How far a finger moves (in squares) before a touch counts as a drag rather than a tap. */
 const DRAG_START = 0.15;
+/** A back this soon after the system took over a touch on the board came from that swipe. */
+const SWIPE_BACK_MS = 1500;
 
 function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, marks, coordinates = true, theme, slideMs }: Props) {
   const chosen = useBoardTheme();
@@ -138,18 +140,41 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
     }
   };
 
-  // One touch area over the whole board handles taps and drags, so the page does not scroll under it.
+  // On Android the system takes a swipe from the edge of the screen as "back", and cancels the board's touch. The back
+  // that follows was meant for the board. (On iPhone, screens with a board have swiping back turned off.)
+  const cancelledAt = useRef(0);
+  const holds = !!onMove || coordinates;
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !holds) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const swiped = Date.now() - cancelledAt.current < SWIPE_BACK_MS;
+      cancelledAt.current = 0;
+      return swiped;
+    });
+    return () => sub.remove();
+  }, [holds]);
+
+  // One touch area over the whole board handles taps and drags, so nothing else on the page reacts to them. It stays
+  // even while no move can be made. Small previews let touches through.
   const point = (e: GestureResponderEvent) => ({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
   const ownPiece = (sq: string | null) => {
     const p = sq ? chess.get(sq as Square) : undefined;
     return !!p && p.color === chess.turn();
   };
-  const responder = onMove
+  const responder = holds
     ? {
         onStartShouldSetResponder: () => true,
         onMoveShouldSetResponder: () => true,
         onResponderTerminationRequest: () => false,
-        onTouchStart: () => lockScroll(true),
+        onTouchStart: () => {
+          cancelledAt.current = 0;
+          lockScroll(true);
+        },
+        onTouchEnd: () => lockScroll(false),
+        onTouchCancel: () => {
+          cancelledAt.current = Date.now();
+          lockScroll(false);
+        },
         onResponderGrant: (e: GestureResponderEvent) => {
           lockScroll(true);
           const { x, y } = point(e);
@@ -157,7 +182,7 @@ function BoardImpl({ fen, size, orientation = 'w', onMove, lastMove, arrows, mar
         },
         onResponderMove: (e: GestureResponderEvent) => {
           const t = touch.current;
-          if (!t) return;
+          if (!t || !onMove) return;
           const { x, y } = point(e);
           if (!t.dragging) {
             if (Math.hypot(x - t.x, y - t.y) < cell * DRAG_START || !ownPiece(t.sq)) return;

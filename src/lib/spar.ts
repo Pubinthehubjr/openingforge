@@ -13,38 +13,61 @@ import { ROOT_ID, Repertoire, Side, pathTo, turnOf } from './repertoire';
 
 // ---- Difficulty ----
 
-/** The slider is in Lichess rating points. */
+/** The slider is in Lichess blitz rating points. */
 export const RATING_MIN = 800;
 export const RATING_MAX = 2600;
 export const RATING_STEP = 100;
 
 /**
- * Rough equivalents, from public comparisons of players rated on several sites. They vary with the time
- * control and over time, so they are a guide only. FIDE ratings start at 1400.
+ * Rough equivalents of Lichess blitz ratings, checked in December 2026. Chess.com blitz is from ChessGoals (July 2026,
+ * 1,935 players with both; chessgoals.com/rating-comparison), carried on below 1090. FIDE is halfway between ChessGoals
+ * and ChessDojo (chessdojo.club/material/ratings), which differ by 100 to 170 points: ChessGoals counts only people who
+ * play over the board, which makes the lower ratings look high. FIDE ratings start at 1400.
  */
-// The last column is the strength asked of Stockfish, whose scale is close to FIDE's.
-const TABLE: [lichess: number, chesscom: number, fide: number, engine: number][] = [
-  [800, 400, 0, 500],
-  [1200, 750, 0, 850],
-  [1500, 1100, 1400, 1250],
-  [1800, 1450, 1550, 1500],
-  [2000, 1700, 1700, 1700],
-  [2200, 1950, 1900, 1900],
-  [2500, 2350, 2200, 2200],
-  [2600, 2450, 2300, 2300],
+const RATINGS: [lichess: number, chesscom: number, fide: number][] = [
+  [800, 100, 0],
+  [1090, 500, 0],
+  [1300, 815, 1400],
+  [1490, 1100, 1550],
+  [1685, 1400, 1660],
+  [1820, 1600, 1735],
+  [1950, 1800, 1810],
+  [2080, 2000, 1895],
+  [2210, 2200, 1990],
+  [2340, 2400, 2110],
+  [2475, 2600, 2210],
+  [2600, 2785, 2300],
+];
+/** The Lichess rating at which FIDE's scale begins. */
+const FIDE_FROM = 1300;
+
+/**
+ * The strength asked of Stockfish. Its scale is like FIDE's before 2024, when FIDE raised everyone below 2000 by two
+ * fifths of the way there, so it is lower than the FIDE ratings above.
+ */
+const ENGINE: [lichess: number, engine: number][] = [
+  [800, 500],
+  [1200, 850],
+  [1500, 1250],
+  [1800, 1500],
+  [2000, 1700],
+  [2200, 1900],
+  [2500, 2200],
+  [2600, 2300],
 ];
 
-function interpolate(l: number, col: 1 | 2 | 3): number {
-  if (l <= TABLE[0][0]) return TABLE[0][col];
-  for (let i = 1; i < TABLE.length; i++) {
-    const [l1] = TABLE[i];
+/** Reads a table's column at a Lichess rating, in a straight line between its rows. */
+function interpolate(table: number[][], l: number, col: number): number {
+  if (l <= table[0][0]) return table[0][col];
+  for (let i = 1; i < table.length; i++) {
+    const [l1] = table[i];
     if (l <= l1) {
-      const [l0] = TABLE[i - 1];
+      const [l0] = table[i - 1];
       const t = (l - l0) / (l1 - l0);
-      return TABLE[i - 1][col] + t * (TABLE[i][col] - TABLE[i - 1][col]);
+      return table[i - 1][col] + t * (table[i][col] - table[i - 1][col]);
     }
   }
-  return TABLE[TABLE.length - 1][col];
+  return table[table.length - 1][col];
 }
 
 const round50 = (n: number) => Math.round(n / 50) * 50;
@@ -57,8 +80,11 @@ export interface RatingScales {
 }
 
 export function ratingScales(lichess: number): RatingScales {
-  const fide = round50(interpolate(lichess, 2));
-  return { lichess, chesscom: round50(interpolate(lichess, 1)), fide: fide >= 1400 && lichess >= 1500 ? fide : null };
+  return {
+    lichess,
+    chesscom: round50(interpolate(RATINGS, lichess, 1)),
+    fide: lichess >= FIDE_FROM ? round50(interpolate(RATINGS, lichess, 2)) : null,
+  };
 }
 
 /** Whose games the book opponent copies: strong players' from 2000 up. */
@@ -80,7 +106,7 @@ export interface EngineStrength {
 
 /** How Stockfish plays at a slider rating, aiming at about that playing strength. */
 export function engineStrength(lichess: number): EngineStrength {
-  const target = Math.round(interpolate(lichess, 3));
+  const target = Math.round(interpolate(ENGINE, lichess, 1));
   const elo = Math.max(ENGINE_MIN_ELO, Math.min(3190, target));
   const slip = target >= ENGINE_MIN_ELO ? 0 : Math.min(0.6, (ENGINE_MIN_ELO - target) / 1500);
   return { elo, slip, movetime: lichess >= 2000 ? 900 : 500 };
@@ -277,4 +303,19 @@ export function reviewMoments(events: SparEvent[], checks: Record<number, Check>
     else moments.push({ ply, mistake: check });
   }
   return moments.sort((a, b) => a.ply - b.ply || Number(!!b.opening) - Number(!!a.opening));
+}
+
+/** A finished game as PGN, to paste into another chess site or app. */
+export function gamePgn({ side, opponent, moves, result, date }: { side: Side; opponent?: string; moves: { san: string }[]; result?: SparResult; date: Date }): string {
+  const chess = new Chess();
+  const them = opponent ? `OpeningForge (as ${opponent})` : 'OpeningForge';
+  const score = !result ? '*' : result.outcome === 'draw' ? '1/2-1/2' : (result.outcome === 'win') === (side === 'w') ? '1-0' : '0-1';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  chess.setHeader('Event', 'OpeningForge game');
+  chess.setHeader('Date', `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`);
+  chess.setHeader('White', side === 'w' ? 'Me' : them);
+  chess.setHeader('Black', side === 'b' ? 'Me' : them);
+  for (const m of moves) chess.move(m.san);
+  chess.setHeader('Result', score);
+  return chess.pgn({ maxWidth: 80 });
 }

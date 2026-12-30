@@ -11,6 +11,7 @@ import { Moment, SparEvent, SparTrack, pliesToCheck, reviewMoments } from '../li
 import { useRepertoires } from '../lib/store';
 import { colors, radius, space, type } from '../theme';
 import { Arrow, Board, uciToMove } from './Board';
+import { CopyPgn } from './CopyPgn';
 import { LockableScrollView } from './ScrollLock';
 import { HelpButton, Badge, Button, Card, Icon, IconName, ProgressBar, icons } from './ui';
 
@@ -23,6 +24,7 @@ interface Props {
   onBack: () => void;
   onAgain: () => void;
   onSettings: () => void;
+  pgn: () => string;
 }
 
 /** What happened to the opening, in a sentence. */
@@ -39,7 +41,7 @@ export function eventText(event: SparEvent): string {
 }
 
 /** A finished sparring game: step through it, see where the opening went off, and the mistakes after it. */
-export function SparReview({ side, moves, track, checks, onCheck, onBack, onAgain, onSettings }: Props) {
+export function SparReview({ side, moves, track, checks, onCheck, onBack, onAgain, onSettings, pgn }: Props) {
   const { evaluate, stop, status } = useEngine();
   const { get } = useRepertoires();
   const rep = get(SIDE_IDS[side])!;
@@ -164,6 +166,7 @@ export function SparReview({ side, moves, track, checks, onCheck, onBack, onAgai
         <View style={{ gap: space.sm, marginTop: space.md }}>
           <Button title="Play again" onPress={onAgain} />
           <Button title="Change settings" kind="ghost" onPress={onSettings} />
+          <CopyPgn pgn={pgn} />
         </View>
       </LockableScrollView>
     </SafeAreaView>

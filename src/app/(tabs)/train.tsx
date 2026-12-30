@@ -6,7 +6,7 @@ import { AddLineSheet } from '../../components/AddLineSheet';
 import { withBook } from '../../components/BookGate';
 import { Knight } from '../../components/Knight';
 import { Button, Card, Icon, ProgressRing, ScreenTitle, Segmented, SideDot, icons } from '../../components/ui';
-import { ALL, RaceBests } from '../../lib/race';
+import { ALL, RaceBests, raceKey } from '../../lib/race';
 import { countUserMoves } from '../../lib/repertoire';
 import { TrainRow, learnedCount, relativeTime, trainRows, trainedLabel, trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
@@ -23,7 +23,7 @@ const MODES = [
 const ABOUT: Record<Mode, string> = {
   drill: 'Play your lines from memory.',
   punish: 'Punish the mistakes people really make.',
-  race: 'As many right moves as you can in 60 seconds.',
+  race: 'As many positions as you can in 60 seconds.',
 };
 
 /** Everything due in one tap, then a way to practise and the openings to practise it on, the longest untrained first. */
@@ -73,7 +73,7 @@ function DrillTab() {
                 </Card>
                 <Segmented options={MODES} value={mode} onChange={setMode} />
                 <Text style={styles.about}>{ABOUT[mode]}</Text>
-                {rows.length > 1 ? <AllRow mode={mode} best={races[ALL]} /> : null}
+                {rows.length > 1 ? <AllRow mode={mode} best={races[raceKey(ALL)]} /> : null}
               </>
             ) : null}
           </>
@@ -158,7 +158,7 @@ function OpeningRow({ row, now, mode, races, first, last }: { row: TrainRow; now
             )}
           </>
         ) : mode === 'race' ? (
-          <Best best={races[key]} />
+          <Best best={races[raceKey(key)]} />
         ) : (
           <Icon name={icons.chevron} size={13} color={colors.faint} />
         )}

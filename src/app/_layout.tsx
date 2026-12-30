@@ -16,6 +16,9 @@ import { colors } from '../theme';
 /** Expo Router shows this when any screen breaks. */
 export { ErrorScreen as ErrorBoundary } from '../components/ErrorScreen';
 
+/** For screens with a board: swiping on it must not go back, and iPhones can't turn that off for part of a screen. */
+const board = { gestureEnabled: false };
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
@@ -38,14 +41,14 @@ export default function RootLayout() {
               })}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
-              <Stack.Screen name="rep/[id]" options={{ title: 'Repertoire' }} />
-              <Stack.Screen name="drill/[id]" options={{ title: 'Drill' }} />
-              <Stack.Screen name="race/[id]" options={{ title: 'Race' }} />
+              <Stack.Screen name="rep/[id]" options={{ title: 'Repertoire', ...board }} />
+              <Stack.Screen name="drill/[id]" options={{ title: 'Drill', ...board }} />
+              <Stack.Screen name="race/[id]" options={{ title: 'Race', ...board }} />
               <Stack.Screen name="variations/[id]" options={{ title: 'Variations' }} />
-              <Stack.Screen name="punish/[id]" options={{ title: 'Punish' }} />
+              <Stack.Screen name="punish/[id]" options={{ title: 'Punish', ...board }} />
               <Stack.Screen name="opponent" options={{ title: 'Opponent' }} />
-              <Stack.Screen name="analyse" options={{ title: 'Analyse' }} />
-              <Stack.Screen name="recommended/[id]" options={{ title: 'Recommended opening' }} />
+              <Stack.Screen name="analyse" options={{ title: 'Analyse', ...board }} />
+              <Stack.Screen name="recommended/[id]" options={{ title: 'Recommended opening', ...board }} />
               <Stack.Screen name="gaps/[id]" options={{ title: 'Gaps' }} />
               <Stack.Screen name="mistakes" options={{ title: 'Mistake check' }} />
               <Stack.Screen name="games" options={{ title: 'Your games' }} />
