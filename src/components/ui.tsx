@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import React, { useState } from 'react';
-import { ActivityIndicator, ColorValue, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, ColorValue, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { HelpPage, helpFor } from '../lib/help';
 import { colors, radius, space, type } from '../theme';
@@ -138,6 +138,8 @@ export function ScreenTitle({ title, subtitle, action, help }: {
 /** Opens a short explainer of the page it is on. Nothing if there is none. */
 export function HelpButton({ page, style }: { page: string; style?: StyleProp<ViewStyle> }) {
   const [open, setOpen] = useState(false);
+  const [tall, setTall] = useState(false);
+  const { height } = useWindowDimensions();
   const topic = helpFor(page);
   if (!topic) return null;
   const close = () => setOpen(false);
@@ -151,7 +153,13 @@ export function HelpButton({ page, style }: { page: string; style?: StyleProp<Vi
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
           <View style={styles.help}>
             <Text style={type.title}>{topic.title}</Text>
-            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.md }}>
+            {/* Everything fits, so it stays still. Only with very large text in the phone's settings can it be scrolled. */}
+            <ScrollView
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={{ gap: space.md }}
+              scrollEnabled={tall}
+              onContentSizeChange={(_, h) => setTall(h > height * 0.55)}
+            >
               {topic.points.map((p) => (
                 <View key={p} style={styles.helpPoint}>
                   <View style={styles.helpDot} />
