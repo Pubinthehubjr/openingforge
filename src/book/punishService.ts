@@ -5,7 +5,7 @@ import { useEngine } from '../engine/EngineProvider';
 import { patient } from '../engine/patient';
 import type { Group } from '../lib/groups';
 import type { Evaluate } from '../lib/mistakes';
-import { PunishRecords, Puzzle, ROUND, again, extend, fresh, record } from '../lib/punishRound';
+import { PunishRecords, Puzzle, ROUND, again, extend, fresh, mergeRecords, record } from '../lib/punishRound';
 import type { Repertoire } from '../lib/repertoire';
 import { Grade, Punishment, Suspect, grade, gradeAhead, knownGrade, punish, staysIn, suspects } from './blunders';
 import { getBook } from './bookStore';
@@ -40,6 +40,14 @@ void AsyncStorage.getItem(KEY)
   })
   .catch(() => {})
   .finally(() => set({ loaded: true }));
+
+export const currentPunished = () => state.records;
+
+/** Adds the records of a backup. */
+export function addPunished(records: PunishRecords = {}): void {
+  set({ records: mergeRecords(state.records, records) });
+  save();
+}
 
 export function recordPunish(key: string, right: boolean): void {
   set({ records: record(state.records, key, right) });

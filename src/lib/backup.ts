@@ -1,6 +1,8 @@
 import { Activity, Goals, cleanActivity, cleanGoals } from './activity';
 import { Practice, practiceFrom } from './practice';
 import { CardState, MoveNode, ROOT_ID, Repertoire, countUserMoves, newId } from './repertoire';
+import { PunishRecords, cleanRecords } from './punishRound';
+import { RaceBests, cleanBests } from './race';
 import { Tournament, cleanTournament } from './tournament';
 
 /**
@@ -27,7 +29,13 @@ export interface BackupFile {
   activity?: Activity;
   goals?: Goals;
   tournament?: Tournament | null;
+  races?: RaceBests;
+  /** How punishing each blunder has gone. The blunders themselves are found again. */
+  punished?: PunishRecords;
 }
+
+/** What a backup holds besides the repertoires. */
+export type BackupExtras = Pick<BackupFile, 'practice' | 'activity' | 'goals' | 'tournament' | 'races' | 'punished'>;
 
 export interface BackupSummary {
   repertoires: number;
@@ -37,8 +45,8 @@ export interface BackupSummary {
 
 export class BackupError extends Error {}
 
-export function createBackup(repertoires: Repertoire[], appVersion: string, now = Date.now(), practice?: Practice, activity?: Activity, goals?: Goals, tournament?: Tournament | null): BackupFile {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now, appVersion, repertoires, practice, activity, goals, tournament };
+export function createBackup(repertoires: Repertoire[], appVersion: string, now = Date.now(), extras: BackupExtras = {}): BackupFile {
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now, appVersion, repertoires, ...extras };
 }
 
 export function backupToText(backup: BackupFile): string {
@@ -130,6 +138,8 @@ export function parseBackup(text: string): BackupFile {
     activity: cleanActivity(data.activity),
     goals: isObject(data.goals) ? cleanGoals(data.goals) : undefined,
     tournament: cleanTournament(data.tournament),
+    races: cleanBests(data.races),
+    punished: cleanRecords(data.punished),
   };
 }
 

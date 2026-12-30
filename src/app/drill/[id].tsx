@@ -8,7 +8,7 @@ import { LockableScrollView } from '../../components/ScrollLock';
 import { Button, Card, ProgressBar, icons } from '../../components/ui';
 import { Chess } from 'chess.js';
 import { analysePath } from '../../lib/analysis';
-import { DrillLine, allLines, dueLines, linesThrough, shuffled, swapIn } from '../../lib/drill';
+import { DrillLine, allLines, dueLines, linesEnding, linesThrough, shuffled, swapIn } from '../../lib/drill';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupKey, groupView, lineGroupName, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
 import { PlanTask, taskLines } from '../../lib/plan';
@@ -30,8 +30,9 @@ type Feedback =
 
 export default function Drill() {
   // `focus` (position ids, comma-separated) drills only those positions, as the Your games screen does.
+  // `lines` (ids of their last moves) drills only those lines, as choosing a variation does.
   // `task` drills what is left of that task in today's plan.
-  const { id, focus, task: taskKind } = useLocalSearchParams<{ id: string; focus?: string; task?: PlanTask['kind'] }>();
+  const { id, focus, lines: only, task: taskKind } = useLocalSearchParams<{ id: string; focus?: string; lines?: string; task?: PlanTask['kind'] }>();
   useTimed('drill');
   const { get, update, repertoires, loaded } = useRepertoires();
   // "w" drills every White line, "w:Italian Game" only that opening's lines, and "due" the lines due, of
@@ -101,11 +102,11 @@ export default function Drill() {
       const whole = get(SIDE_IDS[key.side])!;
       const group = key.name ? findGroup(whole, key.name) : undefined;
       const view = group ? groupView(whole, group) : key.name ? undefined : whole;
-      if (view) all = focus ? linesThrough(view, focus.split(',')) : allLines(view);
+      if (view) all = focus ? linesThrough(view, focus.split(',')) : only ? linesEnding(view, only.split(',')) : allLines(view);
     }
     setEveryLine(all);
     startRound(all, about);
-  }, [loaded, planned, taskKind, dueOnly, trouble, key, focus, about, get, startRound]);
+  }, [loaded, planned, taskKind, dueOnly, trouble, key, focus, only, about, get, startRound]);
 
   const line = lines?.[index];
   const sideId = SIDE_IDS[line?.side ?? 'w'];
@@ -324,7 +325,7 @@ export default function Drill() {
               <Button title={`Drill ${many} with mistakes (${wrongLines.length})`} kind={planned ? 'secondary' : 'primary'} onPress={() => startRound(wrongLines, trouble ? 'Moves with mistakes' : 'Lines with mistakes')} />
             ) : null}
             <Button
-              title={trouble ? 'Drill them again' : 'Drill all lines'}
+              title={trouble ? 'Drill them again' : only ? (everyLine.length === 1 ? 'Drill it again' : 'Drill these again') : 'Drill all lines'}
               kind={planned || wrongLines.length > 0 ? 'secondary' : 'primary'}
               onPress={() => startRound(everyLine, about)}
             />

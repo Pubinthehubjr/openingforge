@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { withBook } from '../../components/BookGate';
 import { AddLineSheet } from '../../components/AddLineSheet';
 import { Button, Card, Icon, IconName, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
+import { ALL } from '../../lib/race';
 import { countUserMoves } from '../../lib/repertoire';
 import { TrainRow, learnedCount, trainRows, trainedLabel } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
@@ -28,7 +29,14 @@ function DrillTab() {
         keyExtractor={(r) => r.opening.key}
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
-        ListHeaderComponent={<ScreenTitle title="Drill" help="train" />}
+        ListHeaderComponent={
+          <>
+            <ScreenTitle title="Drill" help="train" />
+            {rows.length > 1 ? (
+              <Button title="Race through all openings" kind="secondary" icon={icons.race} onPress={() => router.push(`/race/${ALL}`)} style={{ marginBottom: space.md }} />
+            ) : null}
+          </>
+        }
         ListEmptyComponent={
           loaded ? (
             <Card style={{ gap: space.md, padding: space.xl }}>
@@ -72,7 +80,21 @@ function OpeningRow({ row, now }: { row: TrainRow; now: number }) {
       <View style={styles.actions}>
         <Action title="Drill" icon={icons.train} label={`Drill ${title}`} onPress={drill} />
         <Action title="Punish" icon={icons.punish} label={`Punish blunders in ${title}`} onPress={() => router.push(`/punish/${encodeURIComponent(key)}`)} />
+        <Action title="Race" icon={icons.race} label={`60-second race in ${title}`} onPress={() => router.push(`/race/${encodeURIComponent(key)}`)} />
       </View>
+      {lines > 1 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Choose a variation of ${title}`}
+          onPress={() => router.push(`/variations/${encodeURIComponent(key)}`)}
+          hitSlop={6}
+          style={({ pressed }) => [styles.choose, pressed && { opacity: 0.6 }]}
+        >
+          <Icon name={icons.variations} size={13} color={colors.muted} />
+          <Text style={[type.callout, { flex: 1 }]}>Choose a variation</Text>
+          <Icon name={icons.chevron} size={12} color={colors.faint} />
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -90,6 +112,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  choose: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   actions: { flexDirection: 'row', gap: space.sm },
   action: {
     flex: 1,

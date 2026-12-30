@@ -32,7 +32,7 @@ test('a month starts its weeks on Monday', () => {
 
 test('backups keep the tournament, and nonsense is left out', () => {
   const t = { name: 'Club', day: '2027-01-19' };
-  assert.deepEqual(parseBackup(backupToText(createBackup([emptySide('w')], '1', 1, {}, {}, undefined, t))).tournament, t);
+  assert.deepEqual(parseBackup(backupToText(createBackup([emptySide('w')], '1', 1, { tournament: t }))).tournament, t);
   assert.equal(parseBackup(backupToText(createBackup([emptySide('w')], '1'))).tournament, null);
   assert.equal(cleanTournament({ name: 'x', day: '2027-02-31' }), null);
   assert.equal(cleanTournament({ day: '2027-02-01' }), null);

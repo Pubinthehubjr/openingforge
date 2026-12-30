@@ -47,6 +47,12 @@ export function dueLeaves(rep: Repertoire, now = Date.now()): Set<string> {
   return new Set(dueLines(rep, now).map((l) => l.path[l.path.length - 1]));
 }
 
+/** The lines that end with these moves. */
+export function linesEnding(rep: Repertoire, leaves: string[]): DrillLine[] {
+  const wanted = new Set(leaves);
+  return allLines(rep).filter((l) => wanted.has(l.path[l.path.length - 1]));
+}
+
 /** A line through each of these positions, starting there. Positions with no saved move are left out. */
 export function linesThrough(rep: Repertoire, ids: string[]): DrillLine[] {
   return ids

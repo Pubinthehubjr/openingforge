@@ -3,9 +3,11 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { Activity, ByHand, DEFAULT_GOALS, Goals, Timed, addTo, cleanGoals, countedSeconds, mergeActivity } from './activity';
+import type { BackupFile } from './backup';
 import type { PlanDays } from './dailyGoal';
 import type { Plan } from './plan';
 import { dayKey } from './practice';
+import { RaceBests, cleanBests, mergeBests } from './race';
 import { Tournament, cleanTournament } from './tournament';
 
 /** Keeps the record of training, the goals and today's plan, on the phone only. */
@@ -19,9 +21,11 @@ export interface Training {
   tournament: Tournament | null;
   /** How each day's plan went, for deciding the next. */
   days: PlanDays;
+  /** Best scores in the 60-second race. */
+  races: RaceBests;
 }
 
-let state: Training = { activity: {}, goals: DEFAULT_GOALS, plan: null, tournament: null, days: {} };
+let state: Training = { activity: {}, goals: DEFAULT_GOALS, plan: null, tournament: null, days: {}, races: {} };
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -36,7 +40,7 @@ void AsyncStorage.getItem(KEY)
   .then((raw) => {
     if (!raw) return;
     const saved = JSON.parse(raw) as Partial<Training>;
-    state = { activity: mergeActivity(saved.activity ?? {}, state.activity), goals: cleanGoals(saved.goals), plan: saved.plan ?? null, tournament: cleanTournament(saved.tournament), days: saved.days ?? {} };
+    state = { activity: mergeActivity(saved.activity ?? {}, state.activity), goals: cleanGoals(saved.goals), plan: saved.plan ?? null, tournament: cleanTournament(saved.tournament), days: saved.days ?? {}, races: cleanBests(saved.races) };
   })
   .catch(() => {})
   .finally(() => {
@@ -56,6 +60,8 @@ export function useTraining(): Training | null {
 
 export const currentPlan = () => state.plan;
 export const currentTraining = () => state;
+/** What of it goes in a backup. */
+export const currentExtras = () => ({ activity: state.activity, goals: state.goals, tournament: state.tournament, races: state.races });
 
 /** Keeps a new plan, and notes how long it is among the days. */
 export const setPlan = (plan: Plan, able?: number) =>
@@ -69,12 +75,15 @@ export const nudgeToday = (day: string, by: -1 | 1) => {
   set({ days: { ...state.days, [day]: { ...now, nudge: now.nudge === -by ? undefined : by } } });
 };
 export const setGoals = (change: Partial<Goals>) => set({ goals: { ...state.goals, ...change } });
+export const recordRace = (id: string, moves: number) => {
+  if (moves > 0) set({ races: mergeBests(state.races, { [id]: moves }) });
+};
 export const setTournament = (tournament: Tournament | null) => set({ tournament });
 export const addByHand = (day: string, field: ByHand, amount: number) => set({ activity: addTo(state.activity, day, field, amount) });
 
 /** From a backup: adds its days, and takes its goals and tournament if it has any. */
-export const addTraining = (activity: Activity = {}, goals?: Goals, tournament?: Tournament | null) =>
-  set({ activity: mergeActivity(state.activity, activity), ...(goals ? { goals: { ...goals, mode: goals.mode ?? state.goals.mode } } : {}), ...(tournament ? { tournament } : {}) });
+export const addTraining = ({ activity = {}, goals, tournament, races = {} }: Pick<BackupFile, 'activity' | 'goals' | 'tournament' | 'races'>) =>
+  set({ activity: mergeActivity(state.activity, activity), ...(goals ? { goals: { ...goals, mode: goals.mode ?? state.goals.mode } } : {}), ...(tournament ? { tournament } : {}), races: mergeBests(state.races, races) });
 
 // Time in the app. It runs from touch to touch while a screen that counts is open.
 

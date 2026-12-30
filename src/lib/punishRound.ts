@@ -37,6 +37,20 @@ export function again(known: Puzzle[], records: PunishRecords): Puzzle[] {
     });
 }
 
+/** Puts two records together, keeping the later practice of each blunder. */
+export function mergeRecords(a: PunishRecords, b: PunishRecords): PunishRecords {
+  const out = { ...a };
+  for (const [k, r] of Object.entries(b)) if (!out[k] || out[k].at < r.at) out[k] = r;
+  return out;
+}
+
+/** Reads records from a backup, leaving out anything that makes no sense. */
+export function cleanRecords(data: unknown): PunishRecords {
+  if (typeof data !== 'object' || data === null) return {};
+  const ok = (r: unknown): r is PunishRecord => typeof r === 'object' && r !== null && Number.isInteger((r as PunishRecord).right) && Number.isFinite((r as PunishRecord).at);
+  return Object.fromEntries(Object.entries(data).filter((e): e is [string, PunishRecord] => ok(e[1])).map(([k, { right, at }]) => [k, { right, at }]));
+}
+
 export function record(records: PunishRecords, key: string, right: boolean, now = Date.now()): PunishRecords {
   return { ...records, [key]: { right: right ? (records[key]?.right ?? 0) + 1 : 0, at: now } };
 }

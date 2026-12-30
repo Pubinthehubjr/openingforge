@@ -48,7 +48,7 @@ test('practice is kept in backups, and worked out for older ones', () => {
   const rep = { ...emptySide('w', 0), trained: { root: day } };
   assert.deepEqual(practiceFrom([rep]), { '2026-12-24': 1 });
   const p = { '2026-12-26': 3 };
-  assert.deepEqual(parseBackup(backupToText(createBackup([rep], '1', 0, p))).practice, p);
+  assert.deepEqual(parseBackup(backupToText(createBackup([rep], '1', 0, { practice: p }))).practice, p);
   assert.deepEqual(parseBackup(backupToText(createBackup([rep], '1', 0))).practice, { [dayKey(new Date(day))]: 1 });
   const odd = JSON.stringify({ ...createBackup([rep], '1', 0), practice: { '2026-12-26': 2, x: 1, '2026-12-27': 'a' } });
   assert.deepEqual(parseBackup(odd).practice, { '2026-12-26': 2 });

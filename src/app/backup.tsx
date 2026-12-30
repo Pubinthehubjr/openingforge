@@ -19,7 +19,8 @@ import {
 import { addPractice, currentPractice } from '../lib/practiceService';
 import { Repertoire } from '../lib/repertoire';
 import { useRepertoires } from '../lib/store';
-import { addTraining, currentTraining } from '../lib/trainingService';
+import { addPunished, currentPunished } from '../book/punishService';
+import { addTraining, currentExtras } from '../lib/trainingService';
 import { colors } from '../theme';
 
 /** Where the repertoires are kept just before a restore, so the restore can be undone. */
@@ -54,7 +55,11 @@ export default function Backup() {
         Alert.alert('Sharing is not available', 'This device cannot share files.');
         return;
       }
-      const backup = createBackup(repertoires, Constants.expoConfig?.version ?? '', Date.now(), currentPractice(), currentTraining().activity, currentTraining().goals, currentTraining().tournament);
+      const backup = createBackup(repertoires, Constants.expoConfig?.version ?? '', Date.now(), {
+        ...currentExtras(),
+        practice: currentPractice(),
+        punished: currentPunished(),
+      });
       const file = new File(Paths.cache, backupFileName());
       file.create({ overwrite: true });
       await file.write(backupToText(backup));
@@ -112,7 +117,8 @@ export default function Backup() {
           onPress: async () => {
             if (!(await apply(picked.repertoires))) return;
             addPractice(picked.practice ?? {});
-            addTraining(picked.activity, picked.goals, picked.tournament);
+            addTraining(picked);
+            addPunished(picked.punished);
             Alert.alert('Restored', `${plural(picked.repertoires.length, 'repertoire')} restored.`);
           },
         },
@@ -125,14 +131,16 @@ export default function Backup() {
     const { result, added, skipped } = mergeRepertoires(repertoires, picked.repertoires);
     if (added === 0) {
       addPractice(picked.practice ?? {});
-      addTraining(picked.activity, picked.goals, picked.tournament);
+      addTraining(picked);
+      addPunished(picked.punished);
       setPicked(null);
       Alert.alert('Nothing to add', 'Everything in this backup is already on this phone.');
       return;
     }
     if (await apply(result)) {
       addPractice(picked.practice ?? {});
-      addTraining(picked.activity, picked.goals, picked.tournament);
+      addTraining(picked);
+      addPunished(picked.punished);
       const extra = skipped ? ` ${plural(skipped, 'repertoire')} already here unchanged.` : '';
       Alert.alert('Restored', `${plural(added, 'repertoire')} added.${extra}`);
     }

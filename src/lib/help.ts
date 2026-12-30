@@ -22,6 +22,8 @@ export const HELP = {
     points: [
       'Tap an opening to drill its lines from memory. Each move comes back just before you would forget it.',
       'Punish plays mistakes that real people make in that opening, for you to punish.',
+      'Race gives you 60 seconds to play as many right moves as you can.',
+      'Choose a variation drills one part of an opening, or a single line.',
       'The openings you have left the longest are at the top.',
     ],
   },
@@ -86,6 +88,18 @@ export const HELP = {
       'Hint shows which piece to move, and Show answer shows the move. Either way, the move comes back sooner.',
       'Once a line is finished, Analyse opens a board with Stockfish.',
     ],
+  },
+  'race/[id]': {
+    title: '60-second race',
+    points: [
+      'Play as many right moves from your lines as you can before the time runs out.',
+      'A wrong move costs 3 seconds, shows you the right one and moves on to another line.',
+      'Racing does not change when your lines are due, so go as fast as you like.',
+    ],
+  },
+  'variations/[id]': {
+    title: 'Variations',
+    points: ['Tap Drill to practise every line of a variation.', 'Tap its name to see the lines in it, then tap a line to drill only that one.'],
   },
   'punish/[id]': {
     title: 'Punish',
