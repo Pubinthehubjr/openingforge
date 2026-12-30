@@ -1,16 +1,16 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, ListGroup, ListRow, ProgressBar, SectionLabel, SideDot, icons } from '../components/ui';
+import { CheckingGames, OpponentSearch } from '../components/OpponentSearch';
+import { Button, Card, ListGroup, ListRow, SectionLabel, SideDot, icons } from '../components/ui';
 import type { Departure } from '../lib/gameScan';
 import { SIDE_IDS } from '../lib/groups';
-import { cleanUsername } from '../lib/lichess';
 import { Choice, scout, usualRating } from '../lib/opponent';
-import { OPPONENT_GAMES, Opponent, addOpponent, clearOpponentError, removeOpponent, useOpponents } from '../lib/opponentService';
+import { Opponent, addOpponent, removeOpponent, useOpponents } from '../lib/opponentService';
 import { moveLabel } from '../lib/repertoire';
 import { useRepertoires } from '../lib/store';
-import { colors, radius, space, type } from '../theme';
+import { colors, space, type } from '../theme';
 
 const SHOWN = 8;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -21,7 +21,6 @@ export default function OpponentPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { loaded, list } = useOpponents();
   const opponent = list.find((o) => o.id === id);
-  useEffect(() => clearOpponentError, []);
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ title: opponent?.name ?? 'Opponent' }} />
@@ -33,40 +32,9 @@ export default function OpponentPage() {
 }
 
 function Find({ list }: { list: Opponent[] }) {
-  const { checking, error } = useOpponents();
-  const [text, setText] = useState('');
-  const [bad, setBad] = useState(false);
-  const go = async () => {
-    const name = cleanUsername(text);
-    setBad(!name);
-    if (!name) return;
-    const id = await addOpponent(name);
-    if (id) router.setParams({ id });
-  };
   return (
     <>
-      <Card style={{ gap: space.md }}>
-        <Text style={type.title}>Prepare for an opponent</Text>
-        <Text style={type.callout}>Enter their Lichess username to see what they play, then spar against their openings.</Text>
-        <TextInput
-          style={styles.input}
-          value={text}
-          onChangeText={(t) => (setText(t), setBad(false), clearOpponentError())}
-          placeholder="Lichess username"
-          placeholderTextColor={colors.faint}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="off"
-          returnKeyType="go"
-          editable={!checking}
-          onSubmitEditing={() => void go()}
-          accessibilityLabel="Their Lichess username"
-        />
-        {bad ? <Text style={styles.error}>That doesn't look like a Lichess username.</Text> : null}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Checking />
-        <Button title={`Read their last ${OPPONENT_GAMES} games`} onPress={() => void go()} loading={!!checking} disabled={!text.trim()} />
-      </Card>
+      <OpponentSearch title="Prepare for an opponent" onFound={(id) => router.setParams({ id })} />
       {list.length > 0 ? (
         <>
           <SectionLabel>Opponents</SectionLabel>
@@ -78,17 +46,6 @@ function Find({ list }: { list: Opponent[] }) {
         </>
       ) : null}
     </>
-  );
-}
-
-function Checking() {
-  const { checking } = useOpponents();
-  if (!checking) return null;
-  return (
-    <View style={{ gap: space.sm }}>
-      <ProgressBar value={checking.total ? checking.done / checking.total : 0} />
-      <Text style={type.callout}>{checking.total ? `Reading game ${checking.done} of ${checking.total}…` : 'Getting their games from Lichess…'}</Text>
-    </View>
   );
 }
 
@@ -149,7 +106,7 @@ function Scouted({ opponent }: { opponent: Opponent }) {
       ) : null}
 
       <View style={{ gap: space.sm, marginTop: space.xl }}>
-        <Checking />
+        <CheckingGames />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Button title="Update their games" kind="secondary" loading={!!checking} onPress={() => void addOpponent(opponent.name)} />
         <Button title="Remove" kind="ghost" onPress={remove} />
@@ -185,8 +142,7 @@ function Unready({ d, last }: { d: Departure; last: boolean }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingTop: space.md, paddingBottom: space.xxl },
+  content: { padding: space.page, paddingTop: space.md, paddingBottom: space.xxl },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  input: { backgroundColor: colors.bg, color: colors.text, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: space.md, fontSize: 16 },
   error: { ...type.callout, color: colors.bad },
 });

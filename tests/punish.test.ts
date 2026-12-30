@@ -6,7 +6,7 @@ import type { BookMove } from '../src/book/appBook';
 import { Suspect, grade, gradeAhead, knownGrade, play, punish, staysIn, stepsTo, suspects } from '../src/book/blunders';
 import { emptySide, findGroup } from '../src/lib/groups';
 import type { Evaluate, Verdict } from '../src/lib/mistakes';
-import { PunishRecords, Puzzle, ROUND, again, extend, fresh, record } from '../src/lib/punishRound';
+import { PunishRecords, Puzzle, ROUND, again, extend, fresh, record, takeTurns } from '../src/lib/punishRound';
 import { ROOT_ID, Repertoire, Side, addMove } from '../src/lib/repertoire';
 
 function build(side: Side, ...lines: string[]): Repertoire {
@@ -165,4 +165,22 @@ test('rounds take new blunders first, then missed ones, then the oldest, with no
   assert.deepEqual(again(known, records).map((x) => x.key), ['d', 'c', 'e']);
   assert.deepEqual(extend([known[0]], known).map((x) => x.key), ['a', 'b', 'c', 'd', 'e']);
   assert.equal(extend([], Array.from({ length: 20 }, (_, i) => p(`${i}`, 1))).length, ROUND);
+});
+
+test('a round over several openings takes from each in turn, without repeats', async () => {
+  const p = (key: string) => ({ key }) as Puzzle;
+  const source = (known: string[], later: (string | null)[]) => async () => ({
+    known: known.map(p),
+    search: async () => {
+      const next = later.shift();
+      return next === undefined ? (false as const) : next && p(next);
+    },
+  });
+  const run = async (max: number) => {
+    const got: string[] = [];
+    await takeTurns([source(['a1', 'a2'], [null, 'a3']), source([], []), source(['a1', 'b1'], ['a2', 'b2'])] as never, (x) => got.push(x.key), () => got.length >= max);
+    return got;
+  };
+  assert.deepEqual(await run(99), ['a1', 'b1', 'a2', 'b2', 'a3']);
+  assert.deepEqual(await run(2), ['a1', 'b1']);
 });

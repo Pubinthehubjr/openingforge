@@ -38,7 +38,6 @@ export default function Settings() {
         <ListGroup>
           <ListRow
             icon={icons.backup}
-            iconColor="#3A7BD5"
             title="Back up and restore"
             detail={`${openings} ${openings === 1 ? 'opening' : 'openings'}`}
             onPress={() => router.push('/backup')}
@@ -58,7 +57,6 @@ export default function Settings() {
             <ListGroup>
               <ListRow
                 icon={icons.book}
-                iconColor="#9B59B6"
                 title="Opening book"
                 detail={bookDetail(book)}
                 onPress={() => router.push('/book')}
@@ -70,7 +68,6 @@ export default function Settings() {
             <ListGroup>
               <ListRow
                 icon={icons.games}
-                iconColor="#4CAF7A"
                 title="Lichess games"
                 detail={username ?? 'Not set up'}
                 onPress={() => router.push('/games')}
@@ -82,9 +79,9 @@ export default function Settings() {
 
         <SectionLabel>About</SectionLabel>
         <ListGroup>
-          <ListRow icon={icons.feedback} iconColor="#4CAF7A" title="Send feedback" onPress={() => router.push('/feedback')} />
+          <ListRow icon={icons.feedback} title="Send feedback" onPress={() => router.push('/feedback')} />
           {/* Keep this row: the GPL requires the licence notices and the link to the source code to stay easy to find. Never put it behind a paywall. */}
-          <ListRow icon={icons.info} iconColor="#6B7280" title="About and licences" detail={VERSION} onPress={() => router.push('/licenses')} last />
+          <ListRow icon={icons.info} title="About and licences" detail={VERSION} onPress={() => router.push('/licenses')} last />
         </ListGroup>
         <Text style={styles.note}>
           OpeningForge is not affiliated with or endorsed by Chess.com or Lichess.
@@ -104,16 +101,15 @@ function DailyGoal() {
     <>
       <SectionLabel>Daily goal</SectionLabel>
       <ListGroup>
-        <ListRow icon={icons.clock} iconColor="#4CAF7A" title="Most time a day" detail={`${minutes} min`} onPress={() => setPicking(true)} />
+        <ListRow icon={icons.clock} title="Most time a day" detail={`${minutes} min`} onPress={() => setPicking(true)} />
         <ListRow
           icon={icons.progress}
-          iconColor="#E8A33D"
           title="Adapt to my habits"
           right={
             <Switch
               value={mode !== 'fixed'}
               onValueChange={(on) => setGoals({ mode: on ? 'adaptive' : 'fixed' })}
-              trackColor={{ true: colors.good, false: colors.cardAlt }}
+              trackColor={{ true: colors.accent, false: colors.cardAlt }}
               accessibilityLabel="Adapt to my habits"
             />
           }
@@ -134,20 +130,18 @@ function BoardSettings() {
       <ListGroup>
         <ListRow
           icon={icons.palette}
-          iconColor="#D9657B"
           title="Board colours"
           detail={theme.name}
           onPress={() => router.push('/board-colours')}
         />
         <ListRow
           icon={icons.sound}
-          iconColor="#3A7BD5"
           title="Sounds"
           right={
             <Switch
               value={sounds}
               onValueChange={(v) => setPreferences({ sounds: v })}
-              trackColor={{ true: colors.good, false: colors.cardAlt }}
+              trackColor={{ true: colors.accent, false: colors.cardAlt }}
               accessibilityLabel="Sounds"
             />
           }
@@ -177,14 +171,13 @@ function Reminder() {
       <ListGroup>
         <ListRow
           icon={icons.bell}
-          iconColor="#E8A33D"
           title="Remind me"
           right={
             <Switch
               value={settings.enabled}
               disabled={!loaded}
               onValueChange={(v) => void toggle(v)}
-              trackColor={{ true: colors.good, false: colors.cardAlt }}
+              trackColor={{ true: colors.accent, false: colors.cardAlt }}
               accessibilityLabel="Daily reminder"
             />
           }
@@ -193,7 +186,6 @@ function Reminder() {
         {settings.enabled ? (
           <ListRow
             icon={icons.clock}
-            iconColor="#3A7BD5"
             title="Time"
             detail={formatTime(settings.hour, settings.minute)}
             onPress={() => setPicking(true)}
@@ -268,6 +260,6 @@ const styles = StyleSheet.create({
   stepBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   stepText: { color: colors.text, fontSize: 22, fontWeight: '700' },
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
+  content: { padding: space.page, paddingTop: space.sm, paddingBottom: space.xxl },
   note: { ...type.callout, fontSize: 13, color: colors.faint, marginTop: space.sm, marginHorizontal: space.xs },
 });

@@ -51,7 +51,7 @@ export default function BoardColours() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, gap: space.md },
+  content: { padding: space.page, gap: space.md },
   card: { padding: space.sm, gap: space.sm, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 2, borderColor: colors.card },
   on: { borderColor: colors.accent },
   board: { borderRadius: radius.sm, overflow: 'hidden' },

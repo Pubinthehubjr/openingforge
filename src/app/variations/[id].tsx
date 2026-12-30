@@ -82,7 +82,7 @@ function VariationCard({ v, due, open, onToggle, onDrill }: { v: Variation; due:
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingTop: space.md, paddingBottom: space.xxl, gap: space.sm },
+  content: { padding: space.page, paddingTop: space.md, paddingBottom: space.xxl, gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });

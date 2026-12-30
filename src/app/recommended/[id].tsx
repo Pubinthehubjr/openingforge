@@ -139,7 +139,7 @@ const LineRow = React.memo(function LineRow({ line, from, open, onPress }: {
   return (
     <Pressable accessibilityRole="button" onPress={() => onPress(line)} style={[styles.row, open && styles.rowOpen]}>
       <Text style={[styles.moves, saved && { color: colors.muted }]}>{text}</Text>
-      {saved ? <Icon name={icons.check} size={16} color={colors.good} /> : null}
+      {saved ? <Icon name={icons.check} size={16} color={colors.accent} /> : null}
     </Pressable>
   );
 });

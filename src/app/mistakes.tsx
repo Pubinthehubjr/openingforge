@@ -153,7 +153,7 @@ function MistakeCard({ m, kept }: { m: Mistake; kept?: boolean }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, paddingBottom: space.xxl },
+  content: { padding: space.page, paddingBottom: space.xxl },
   row: { flexDirection: 'row', gap: space.md },
   board: { width: BOARD, height: BOARD, borderRadius: radius.sm, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

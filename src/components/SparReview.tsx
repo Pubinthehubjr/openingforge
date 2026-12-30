@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   controls: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space.sm, paddingHorizontal: space.md },
   step: { backgroundColor: colors.card, borderRadius: radius.sm, paddingVertical: 9, paddingHorizontal: 24 },
-  content: { padding: space.lg, paddingTop: space.sm, paddingBottom: space.xxl, gap: space.md },
+  content: { padding: space.page, paddingTop: space.sm, paddingBottom: space.xxl, gap: space.md },
   moment: { gap: space.sm, padding: space.md },
   badges: { flexDirection: 'row', gap: 6 },
   actions: { flexDirection: 'row', gap: space.sm },

@@ -20,17 +20,17 @@ export const HELP = {
   train: {
     title: 'Drill',
     points: [
-      'Tap an opening to drill its lines from memory. Each move comes back just before you would forget it.',
-      'Punish plays mistakes that real people make in that opening, for you to punish.',
+      'The big play button drills every line that is due. Each move comes back just before you would forget it.',
+      'Or choose Drill, Punish or Race, then tap an opening, or All openings for a random mix. The ring shows how much of it you have learned.',
+      'Punish plays mistakes that real people make in an opening, for you to punish.',
       'Race gives you 60 seconds to play as many right moves as you can.',
-      'Choose a variation drills one part of an opening, or a single line.',
-      'The openings you have left the longest are at the top.',
+      'The list icon beside an opening drills just one of its variations.',
     ],
   },
   repertoires: {
     title: 'Repertoires',
     points: [
-      'Tap an opening to see or change its lines. Swipe it left to remove it.',
+      'Switch between White and Black at the top. Tap an opening to see or change its lines, and swipe it left to remove it.',
       'Tap + to add a line of your own, or pick a recommended opening further down.',
       'Gaps shows common replies you have no answer to.',
       'The mistake check has Stockfish look over your moves.',
@@ -41,7 +41,8 @@ export const HELP = {
     points: [
       'Play a game that starts in one of your openings.',
       'While you are in your lines, the opponent plays what real people play. After that it is Stockfish, at the strength you choose.',
-      'Add a real opponent to spar against the openings they play.',
+      'Someone specific copies a real player: enter their Lichess username to face the openings they play.',
+      'Strength is shown as a FIDE rating, with rough Lichess and Chess.com equivalents below. FIDE ratings start at 1400.',
       'Afterwards you can review where you left your lines and what went wrong.',
     ],
   },

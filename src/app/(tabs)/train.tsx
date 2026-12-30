@@ -2,130 +2,196 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { withBook } from '../../components/BookGate';
 import { AddLineSheet } from '../../components/AddLineSheet';
-import { Button, Card, Icon, IconName, ProgressBar, ScreenTitle, SideDot, icons } from '../../components/ui';
-import { ALL } from '../../lib/race';
+import { withBook } from '../../components/BookGate';
+import { Knight } from '../../components/Knight';
+import { Button, Card, Icon, ProgressRing, ScreenTitle, Segmented, SideDot, icons } from '../../components/ui';
+import { ALL, RaceBests } from '../../lib/race';
 import { countUserMoves } from '../../lib/repertoire';
-import { TrainRow, learnedCount, trainRows, trainedLabel } from '../../lib/stats';
+import { TrainRow, learnedCount, relativeTime, trainRows, trainedLabel, trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
+import { useTraining } from '../../lib/trainingService';
 import { colors, radius, space, type } from '../../theme';
 
-/** Every opening, the longest untrained first. Tap one to drill it, or punish the blunders people make in it. */
+type Mode = 'drill' | 'punish' | 'race';
+
+const MODES = [
+  { value: 'drill' as const, label: 'Drill', icon: icons.train },
+  { value: 'punish' as const, label: 'Punish', icon: icons.punish },
+  { value: 'race' as const, label: 'Race', icon: icons.race },
+];
+const ABOUT: Record<Mode, string> = {
+  drill: 'Play your lines from memory.',
+  punish: 'Punish the mistakes people really make.',
+  race: 'As many right moves as you can in 60 seconds.',
+};
+
+/** Everything due in one tap, then a way to practise and the openings to practise it on, the longest untrained first. */
 export default withBook('Drill', DrillTab);
 
 function DrillTab() {
   const { repertoires, loaded } = useRepertoires();
+  const races = useTraining()?.races ?? {};
   const [creating, setCreating] = useState(false);
+  const [mode, setMode] = useState<Mode>('drill');
   // Refreshed whenever the tab is opened, so "3 days ago" and the due counts are right.
   const [now, setNow] = useState(() => Date.now());
   useFocusEffect(useCallback(() => setNow(Date.now()), []));
   const rows = useMemo(() => trainRows(repertoires, now), [repertoires, now]);
+  const summary = useMemo(() => trainingSummary(repertoires, now), [repertoires, now]);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <FlatList
         data={rows}
+        extraData={[mode, races]}
         keyExtractor={(r) => r.opening.key}
         contentContainerStyle={styles.content}
-        ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
+        showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <>
             <ScreenTitle title="Drill" help="train" />
-            {rows.length > 1 ? (
-              <Button title="Race through all openings" kind="secondary" icon={icons.race} onPress={() => router.push(`/race/${ALL}`)} style={{ marginBottom: space.md }} />
+            {rows.length > 0 ? (
+              <>
+                <Card style={styles.due}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.dueNumber}>{summary.due}</Text>
+                    <Text style={type.headline}>{summary.due === 1 ? 'line due' : 'lines due'}</Text>
+                    <Text style={type.callout}>
+                      {summary.due > 0 ? `About ${summary.minutes} min` : summary.nextReview ? `Next ${relativeTime(summary.nextReview, now)}` : 'All caught up'}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Drill every line due"
+                    disabled={summary.due === 0}
+                    onPress={() => router.push('/drill/due')}
+                    style={({ pressed }) => [styles.play, summary.due === 0 && { opacity: 0.3 }, pressed && { transform: [{ scale: 0.95 }] }]}
+                  >
+                    <Icon name={icons.play} size={24} color={colors.onAccent} />
+                  </Pressable>
+                </Card>
+                <Segmented options={MODES} value={mode} onChange={setMode} />
+                <Text style={styles.about}>{ABOUT[mode]}</Text>
+                {rows.length > 1 ? <AllRow mode={mode} best={races[ALL]} /> : null}
+              </>
             ) : null}
           </>
         }
         ListEmptyComponent={
           loaded ? (
-            <Card style={{ gap: space.md, padding: space.xl }}>
+            <Card style={{ gap: space.md, padding: space.xl, overflow: 'hidden' }}>
+              <Knight size={170} />
               <Text style={type.title}>Nothing to drill yet</Text>
               <Text style={type.callout}>Add a line you want to know, then come back here to drill it.</Text>
               <Button title="Add a line" icon={icons.add} onPress={() => setCreating(true)} />
             </Card>
           ) : undefined
         }
-        renderItem={({ item }) => <OpeningRow row={item} now={now} />}
+        renderItem={({ item, index }) => (
+          <OpeningRow row={item} now={now} mode={mode} races={races} first={rows.length === 1} last={index === rows.length - 1} />
+        )}
       />
       <AddLineSheet visible={creating} onClose={() => setCreating(false)} />
     </SafeAreaView>
   );
 }
 
-function OpeningRow({ row, now }: { row: TrainRow; now: number }) {
-  const { view, key, title } = row.opening;
-  const total = countUserMoves(view);
-  const lines = row.opening.group.leaves.length;
-  const drill = () => router.push(`/drill/${encodeURIComponent(key)}`);
+function AllRow({ mode, best }: { mode: Mode; best?: number }) {
   return (
-    <Card onPress={drill} style={{ gap: space.md }}>
-      <View style={styles.row}>
-        <SideDot side={view.side} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <Text style={type.headline} numberOfLines={2}>
-            {title}
-          </Text>
-          <ProgressBar value={total === 0 ? 0 : learnedCount(view) / total} />
-          <Text style={[styles.small, row.due > 0 && { color: colors.accent, fontWeight: '600' }]}>
-            {row.due > 0 ? `${row.due} of ${lines}` : lines} {lines === 1 ? 'line' : 'lines'}
-            {row.due > 0 ? ' due' : ', none due'}
-          </Text>
-        </View>
-        <View style={styles.last}>
-          <Text style={styles.small}>Last trained</Text>
-          <Text style={styles.when}>{trainedLabel(row.lastTrained, now)}</Text>
-        </View>
+    <Pressable accessibilityRole="button" onPress={() => router.push(`/${mode}/${ALL}`)} style={({ pressed }) => [styles.row, styles.first, pressed && styles.pressed]}>
+      <View style={styles.all}>
+        <Icon name={icons.random} size={20} color={colors.accent} />
       </View>
-      <View style={styles.actions}>
-        <Action title="Drill" icon={icons.train} label={`Drill ${title}`} onPress={drill} />
-        <Action title="Punish" icon={icons.punish} label={`Punish blunders in ${title}`} onPress={() => router.push(`/punish/${encodeURIComponent(key)}`)} />
-        <Action title="Race" icon={icons.race} label={`60-second race in ${title}`} onPress={() => router.push(`/race/${encodeURIComponent(key)}`)} />
+      <View style={[styles.body, styles.divider]}>
+        <Text style={[type.headline, styles.allText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>All openings, randomised</Text>
+        <Best best={mode === 'race' ? best : undefined} />
       </View>
-      {lines > 1 ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Choose a variation of ${title}`}
-          onPress={() => router.push(`/variations/${encodeURIComponent(key)}`)}
-          hitSlop={6}
-          style={({ pressed }) => [styles.choose, pressed && { opacity: 0.6 }]}
-        >
-          <Icon name={icons.variations} size={13} color={colors.muted} />
-          <Text style={[type.callout, { flex: 1 }]}>Choose a variation</Text>
-          <Icon name={icons.chevron} size={12} color={colors.faint} />
-        </Pressable>
-      ) : null}
-    </Card>
+    </Pressable>
   );
 }
 
-function Action({ title, icon, label, onPress }: { title: string; icon: IconName; label: string; onPress: () => void }) {
+function OpeningRow({ row, now, mode, races, first, last }: { row: TrainRow; now: number; mode: Mode; races: RaceBests; first: boolean; last: boolean }) {
+  const { view, key, title } = row.opening;
+  const total = countUserMoves(view);
+  const lines = row.opening.group.leaves.length;
+  const learned = total === 0 ? 0 : learnedCount(view) / total;
+  const href = encodeURIComponent(key);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.action, pressed && { opacity: 0.7 }]}>
-      <Icon name={icon} size={14} color={colors.accent} />
-      <Text style={styles.actionText}>{title}</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${mode === 'drill' ? 'Drill' : mode === 'punish' ? 'Punish blunders in' : 'Race through'} ${title}`}
+      onPress={() => router.push(`/${mode}/${href}`)}
+      style={({ pressed }) => [styles.row, first && styles.first, last && styles.last, pressed && styles.pressed]}
+    >
+      <ProgressRing value={learned} size={44} stroke={4}>
+        <SideDot side={view.side} size={13} />
+      </ProgressRing>
+      <View style={[styles.body, !last && styles.divider]}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={type.headline} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={type.callout} numberOfLines={1}>
+            {lines} {lines === 1 ? 'line' : 'lines'} · {row.lastTrained === null ? 'New' : trainedLabel(row.lastTrained, now)}
+          </Text>
+        </View>
+        {mode === 'drill' ? (
+          <>
+            {row.due > 0 ? (
+              <View style={styles.badge} accessible accessibilityLabel={`${row.due} due`}>
+                <Text style={styles.badgeText}>{row.due} due</Text>
+              </View>
+            ) : null}
+            {lines > 1 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Choose a variation of ${title}`}
+                onPress={() => router.push(`/variations/${href}`)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.choose, pressed && { opacity: 0.6 }]}
+              >
+                <Icon name={icons.variations} size={16} color={colors.muted} />
+              </Pressable>
+            ) : (
+              <View style={styles.choose} />
+            )}
+          </>
+        ) : mode === 'race' ? (
+          <Best best={races[key]} />
+        ) : (
+          <Icon name={icons.chevron} size={13} color={colors.faint} />
+        )}
+      </View>
     </Pressable>
+  );
+}
+
+function Best({ best }: { best?: number }) {
+  if (!best) return <Icon name={icons.chevron} size={13} color={colors.faint} />;
+  return (
+    <View style={styles.badge} accessible accessibilityLabel={`Best ${best}`}>
+      <Text style={styles.badgeText}>Best {best}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  choose: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  actions: { flexDirection: 'row', gap: space.sm },
-  action: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.cardAlt,
-  },
-  actionText: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  small: { color: colors.muted, fontSize: 12 },
-  last: { alignItems: 'flex-end', gap: 3, minWidth: 84 },
-  when: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  content: { padding: space.page, paddingTop: space.sm, paddingBottom: space.xxl },
+  due: { flexDirection: 'row', alignItems: 'center', padding: space.xl, marginBottom: space.lg },
+  dueNumber: { ...type.number, lineHeight: 48 },
+  play: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  about: { ...type.callout, textAlign: 'center', marginTop: space.md, marginBottom: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg, backgroundColor: colors.card },
+  first: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  last: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+  pressed: { backgroundColor: colors.cardAlt },
+  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 15, paddingRight: space.md },
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  allText: { flex: 1, paddingVertical: 11 },
+  all: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  badge: { backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  badgeText: { color: colors.accent, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  choose: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

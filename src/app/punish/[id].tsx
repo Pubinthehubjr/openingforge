@@ -6,14 +6,15 @@ import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatOneIn } from '../../book/bookView';
 import { play, stepsTo } from '../../book/blunders';
-import { PunishRound, recordPunish, usePunishRound } from '../../book/punishService';
+import { PunishRound, PunishTarget, recordPunish, usePunishRound } from '../../book/punishService';
 import { Arrow, Board, uciToMove } from '../../components/Board';
 import { LockableScrollView } from '../../components/ScrollLock';
 import { Button, Card, ProgressBar, icons } from '../../components/ui';
 import { analysePath, ucisOf } from '../../lib/analysis';
-import { SIDE_IDS, findGroup, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
+import { SIDE_IDS, findGroup, openingGroups, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
 import { recordPractice } from '../../lib/practiceService';
 import { Puzzle } from '../../lib/punishRound';
+import { ALL } from '../../lib/race';
 import { MoveInput, Repertoire, START_FEN, moveLabel } from '../../lib/repertoire';
 import { playSound } from '../../lib/sounds';
 import { useRepertoires } from '../../lib/store';
@@ -30,10 +31,15 @@ export default function Punish() {
   useTimed('drill');
   const { get, repertoires } = useRepertoires();
   const key = parseKey(id ?? '');
-  const rep = key ? get(SIDE_IDS[key.side]) : undefined;
-  const group = useMemo(() => (rep && key?.name ? findGroup(rep, key.name) : undefined), [rep, key?.name]);
+  const targets = useMemo((): PunishTarget[] => {
+    if (id === ALL) return openingGroups(repertoires).map(({ group }) => ({ rep: get(SIDE_IDS[group.side])!, group }));
+    const chosen = parseKey(id ?? '');
+    const rep = chosen ? get(SIDE_IDS[chosen.side]) : undefined;
+    const group = rep && chosen?.name ? findGroup(rep, chosen.name) : undefined;
+    return rep && group ? [{ rep, group }] : [];
+  }, [id, repertoires, get]);
   const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
-  const { puzzles, searching, failed, gradeMove, prepare, restart } = usePunishRound(rep, group);
+  const { puzzles, searching, failed, gradeMove, prepare, restart } = usePunishRound(targets);
   const [index, setIndex] = useState(0);
   const [clean, setClean] = useState(0);
 
@@ -42,8 +48,9 @@ export default function Punish() {
     setIndex(0);
     setClean(0);
   };
-  const title = key?.name ? `Punish: ${openingTitle(key.name, key.side, both)}` : 'Punish';
+  const title = id === ALL ? 'Punish: All openings' : key?.name ? `Punish: ${openingTitle(key.name, key.side, both)}` : 'Punish';
   const puzzle = puzzles?.[index];
+  const rep = puzzle && get(SIDE_IDS[puzzle.side]);
   const count = puzzles?.length ?? 0;
 
   return (

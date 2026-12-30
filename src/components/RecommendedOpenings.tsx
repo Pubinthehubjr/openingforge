@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SIDE_NAMES } from '../lib/groups';
 import { RECOMMENDED, RecommendedOpening } from '../lib/recommended';
@@ -10,14 +10,15 @@ import { Card, SectionLabel, SideDot } from './ui';
 
 const PREVIEW = 128;
 
-/** A row of openings that can be added whole. */
-export function RecommendedOpenings() {
+/** A row of openings that can be added whole, those for one colour first. */
+export function RecommendedOpenings({ first }: { first: 'w' | 'b' }) {
+  const openings = useMemo(() => [...RECOMMENDED].sort((a, b) => Number(b.side === first) - Number(a.side === first)), [first]);
   return (
     <View>
       <SectionLabel>Recommended openings</SectionLabel>
       <FlatList
         horizontal
-        data={RECOMMENDED}
+        data={openings}
         keyExtractor={(o) => o.id}
         renderItem={({ item }) => <OpeningCard opening={item} />}
         ItemSeparatorComponent={() => <View style={{ width: space.md }} />}
@@ -25,7 +26,7 @@ export function RecommendedOpenings() {
         initialNumToRender={3}
         windowSize={3}
         style={styles.row}
-        contentContainerStyle={{ paddingHorizontal: space.xl }}
+        contentContainerStyle={{ paddingHorizontal: space.page }}
       />
     </View>
   );
@@ -57,7 +58,7 @@ function fenOf(o: RecommendedOpening): string {
 
 const styles = StyleSheet.create({
   // Reaches the edges of the screen, past the page's own margins.
-  row: { marginHorizontal: -space.xl },
+  row: { marginHorizontal: -space.page },
   card: { width: PREVIEW + 2 * space.md, padding: space.md, gap: 6 },
   board: { width: PREVIEW, height: PREVIEW, borderRadius: radius.sm, overflow: 'hidden' },
   name: { ...type.body, fontWeight: '600', lineHeight: 19, minHeight: 38 },

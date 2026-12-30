@@ -30,17 +30,18 @@ export const colors = {
   right: 'rgba(76, 175, 122, 0.6)',
 };
 
-/** Spacing scale in points. Use these instead of one-off numbers. */
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
+/** Spacing scale in points; `page` is every page's side margin. Use these instead of one-off numbers. */
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, page: 20, xl: 24, xxl: 32 } as const;
 
-export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 } as const;
 
 export const type = {
-  largeTitle: { fontSize: 32, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
+  largeTitle: { fontSize: 30, fontWeight: '700', letterSpacing: -0.7, color: colors.text },
   title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
   headline: { fontSize: 17, fontWeight: '600', color: colors.text },
   body: { fontSize: 15, lineHeight: 21, color: colors.text },
   callout: { fontSize: 14, lineHeight: 19, color: colors.muted },
-  caption: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.muted },
-  number: { fontSize: 44, fontWeight: '800', letterSpacing: -1, color: colors.text, fontVariant: ['tabular-nums'] },
+  /** Small labels inside cards. */
+  caption: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  number: { fontSize: 44, fontWeight: '700', letterSpacing: -1.5, color: colors.text, fontVariant: ['tabular-nums'] },
 } as const;

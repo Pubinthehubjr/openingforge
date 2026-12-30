@@ -10,12 +10,14 @@ interface Props {
   step: number;
   onChange: (value: number) => void;
   accessibilityLabel: string;
+  /** What a screen reader says for the value, if not the number itself. */
+  valueText?: string;
 }
 
 const THUMB = 28;
 
 /** A slider snapping to `step`: drag or tap along the track. */
-export function RatingSlider({ value, min, max, step, onChange, accessibilityLabel }: Props) {
+export function RatingSlider({ value, min, max, step, onChange, accessibilityLabel, valueText }: Props) {
   const [width, setWidth] = useState(0);
   const last = useRef(value);
 
@@ -44,7 +46,7 @@ export function RatingSlider({ value, min, max, step, onChange, accessibilityLab
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={{ min, max, now: value }}
+      accessibilityValue={{ min, max, now: value, text: valueText }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => {
         const next = e.nativeEvent.actionName === 'increment' ? Math.min(max, value + step) : Math.max(min, value - step);

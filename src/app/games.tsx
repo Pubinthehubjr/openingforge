@@ -87,7 +87,7 @@ function Results({ username }: { username: string }) {
             <Text style={type.title}>
               You kept to your lines in {scan.followed} of {plural(scan.compared, 'game')}
             </Text>
-            <ProgressBar value={scan.followed / scan.compared} color={colors.good} />
+            <ProgressBar value={scan.followed / scan.compared} />
           </>
         ) : scan ? (
           <Text style={type.headline}>
@@ -128,7 +128,7 @@ function Results({ username }: { username: string }) {
               value={s.bullet}
               disabled={!!s.checking}
               onValueChange={setBullet}
-              trackColor={{ true: colors.good, false: colors.cardAlt }}
+              trackColor={{ true: colors.accent, false: colors.cardAlt }}
               accessibilityLabel="Include bullet games"
             />
           }
@@ -195,7 +195,7 @@ function DepartureCard({ d, onDrill }: { d: Departure; onDrill?: (d: Departure) 
         <Text style={[type.caption, { flex: 1 }]} numberOfLines={1}>
           {d.opening ?? SIDE_NAMES[d.side]}
         </Text>
-        {onDrill && practisedSince(rep, d) ? <Badge label="Practised since" tone="good" /> : null}
+        {onDrill && practisedSince(rep, d) ? <Badge label="Practised since" /> : null}
         {d.games.length > 1 ? <Badge label={plural(d.games.length, 'game')} /> : null}
       </View>
       <Text style={styles.line}>
@@ -227,7 +227,7 @@ const Small = ({ title, onPress }: { title: string; onPress: () => void }) => (
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, paddingBottom: space.xxl },
+  content: { padding: space.page, paddingBottom: space.xxl },
   input: {
     backgroundColor: colors.bg,
     borderRadius: radius.md,

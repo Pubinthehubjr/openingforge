@@ -54,3 +54,42 @@ export function cleanRecords(data: unknown): PunishRecords {
 export function record(records: PunishRecords, key: string, right: boolean, now = Date.now()): PunishRecords {
   return { ...records, [key]: { right: right ? (records[key]?.right ?? 0) + 1 : 0, at: now } };
 }
+
+/** Where a round's blunders come from: one opening. */
+export interface Source {
+  /** Found before but not practised yet, the most often played first. */
+  known: Puzzle[];
+  /** Looks a little further: a blunder, null if there was none yet, or false once there is nowhere left to look. */
+  search: () => Promise<Puzzle | null | false>;
+}
+
+/** Takes blunders from each opening in turn, so that a round of several is mixed, until `done` or all have run out. */
+export async function takeTurns(openings: (() => Promise<Source>)[], add: (p: Puzzle) => void, done: () => boolean): Promise<void> {
+  const sources: Source[] = [];
+  const taken = new Set<string>();
+  /** Whether the opening may have more. */
+  const turn = async (s: Source): Promise<boolean> => {
+    let p = s.known.shift();
+    // Openings share moves, so another may have had this one.
+    while (p && taken.has(p.key)) p = s.known.shift();
+    const found = p ?? (await s.search());
+    if (found === false) return false;
+    if (found && !done() && !taken.has(found.key)) {
+      taken.add(found.key);
+      add(found);
+    }
+    return true;
+  };
+  for (const open of openings) {
+    if (done()) return;
+    const s = await open();
+    if (done()) return;
+    if (await turn(s)) sources.push(s);
+  }
+  while (sources.length && !done()) {
+    for (const s of [...sources]) {
+      if (done()) return;
+      if (!(await turn(s))) sources.splice(sources.indexOf(s), 1);
+    }
+  }
+}

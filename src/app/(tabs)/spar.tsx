@@ -6,15 +6,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { withBook } from '../../components/BookGate';
 import { getBook, useBookState } from '../../book/bookStore';
 import { Board, uciToMove } from '../../components/Board';
+import { OpponentSearch } from '../../components/OpponentSearch';
 import { RatingSlider } from '../../components/RatingSlider';
 import { SparReview, eventText } from '../../components/SparReview';
 import { LockableScrollView } from '../../components/ScrollLock';
-import { Button, Card, HelpButton, Icon, ScreenTitle, SectionLabel, SideDot, icons } from '../../components/ui';
+import { Knight } from '../../components/Knight';
+import { Button, Card, HelpButton, Icon, IconName, ListGroup, ListRow, ScreenTitle, SectionLabel, Segmented, SideDot, icons } from '../../components/ui';
 import { useEngine } from '../../engine/EngineProvider';
 import { positionKey } from '../../lib/lichess';
 import { Habits, habitsOf, usualRating } from '../../lib/opponent';
-import { useOpponents } from '../../lib/opponentService';
-import { SIDE_IDS, SIDE_NAMES, groupStart, openingGroups } from '../../lib/groups';
+import { opponentById, useOpponents } from '../../lib/opponentService';
+import { SIDE_IDS, SIDE_NAMES, groupStart, openingFen, openingGroups } from '../../lib/groups';
 import type { Check } from '../../lib/mistakes';
 import { MoveInput, START_FEN, Side, moveLabel } from '../../lib/repertoire';
 import {
@@ -40,6 +42,11 @@ import { useTimed } from '../../lib/trainingService';
 import { colors, radius, space, type } from '../../theme';
 
 const RANDOM = 'random';
+const OPPONENTS = [
+  { value: 'anyone' as const, label: 'Typical player' },
+  { value: 'someone' as const, label: 'Someone specific' },
+];
+const PREVIEW = 76;
 /** How long a piece takes to slide to its square, in ms. */
 const SLIDE_MS = 140;
 /** The opponent waits this long after your move before it starts to think, in ms. */
@@ -72,26 +79,26 @@ function Spar() {
   const [rating, setRating] = useState(1500);
   const [game, setGame] = useState<Game | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const book = useBookState();
 
-  // Whom to play: someone from the opponents, or null for Lichess players in general.
+  // Whom to play: players in general, or someone whose games have been read.
   const { opponent: asked } = useLocalSearchParams<{ opponent?: string }>();
   const { list: opponents } = useOpponents();
+  const [who, setWho] = useState<'anyone' | 'someone'>('anyone');
   const [opponentId, setOpponentId] = useState<string | null>(null);
   const [colour, setColour] = useState<Side | null>(null);
-  const opponent = opponents.find((o) => o.id === opponentId);
-  const choose = useCallback(
-    (id: string | null) => {
-      setOpponentId(id);
-      const usual = usualRating(opponents.find((o) => o.id === id)?.games ?? []);
-      if (usual) setRating(nearestRating(usual));
-    },
-    [opponents],
-  );
+  const opponent = who === 'someone' ? opponents.find((o) => o.id === opponentId) : undefined;
+  const choose = useCallback((id: string | null) => {
+    setOpponentId(id);
+    const usual = usualRating(opponentById(id)?.games ?? []);
+    if (usual) setRating(nearestRating(usual));
+  }, []);
   useEffect(() => {
     if (!asked || !opponents.some((o) => o.id === asked)) return;
     setReviewing(false);
     setGame(null);
+    setWho('someone');
     choose(asked);
     router.setParams({ opponent: undefined });
   }, [asked, opponents, choose]);
@@ -143,94 +150,140 @@ function Spar() {
   }
 
   const scales = ratingScales(rating);
+  const picked = groups.find((g) => g.key === choice);
+  const sides = (['w', 'b'] as const).filter((s) => groups.some((g) => g.group.side === s));
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <ScreenTitle title="Play" help="spar" />
         {!loaded ? null : groups.length === 0 ? (
-          <Card style={{ gap: space.md }}>
-            <Text style={type.headline}>No lines yet</Text>
+          <Card style={{ gap: space.md, padding: space.xl, overflow: 'hidden' }}>
+            <Knight size={170} />
+            <Text style={type.title}>No lines yet</Text>
             <Text style={type.callout}>Add some lines in Repertoires, then come back to test them in a game.</Text>
           </Card>
         ) : (
           <>
-            <SectionLabel>Opponent</SectionLabel>
-            <Card style={styles.list}>
-              <Choice label="Lichess players" detail="The moves people play most" on={!opponent} onPress={() => choose(null)} />
-              {opponents.map((o) => (
-                <Choice key={o.id} label={o.name} detail={`Their own openings, from ${o.games.length} games`} person on={o.id === opponentId} onPress={() => choose(o.id)} />
-              ))}
-            </Card>
-            <Button
-              title={opponent ? `What ${opponent.name} plays` : 'Add a real opponent'}
-              kind="secondary"
-              icon={opponent ? icons.games : icons.add}
-              onPress={() => router.push(opponent ? `/opponent?id=${opponent.id}` : '/opponent')}
-            />
+            <Text style={[styles.label, { marginTop: 0 }]}>Opponent</Text>
+            <Segmented options={OPPONENTS} value={who} onChange={setWho} />
+            {who === 'someone' && opponents.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
+                {opponents.map((o) => (
+                  <Chip key={o.id} label={o.name} on={o.id === opponentId} onPress={() => choose(o.id)} />
+                ))}
+                {opponent ? <Chip label="Someone new" icon={icons.add} onPress={() => choose(null)} /> : null}
+              </ScrollView>
+            ) : null}
 
-            {opponent ? (
-              <>
-                <SectionLabel>You play</SectionLabel>
-                <Card style={styles.list}>
-                  <Choice label="Either colour" on={!colour} onPress={() => setColour(null)} />
-                  {(['w', 'b'] as const)
-                    .filter((s) => groups.some((g) => g.group.side === s))
-                    .map((s) => (
-                      <Choice key={s} label={SIDE_NAMES[s]} side={s} on={colour === s} onPress={() => setColour(s)} />
-                    ))}
-                </Card>
-              </>
+            {who === 'someone' && !opponent ? (
+              <View style={{ marginTop: space.md }}>
+                <OpponentSearch title="Who are you playing?" onFound={choose} />
+              </View>
             ) : (
               <>
-                <SectionLabel>Opening</SectionLabel>
-                <Card style={styles.list}>
-                  <Choice label="Random" detail="Any of your lines, as White or Black" on={choice === RANDOM} onPress={() => setChoice(RANDOM)} />
-                  {groups.map((g) => (
-                    <Choice
-                      key={g.key}
-                      label={g.title}
-                      side={g.group.side}
-                      on={choice === g.key}
-                      onPress={() => setChoice(g.key)}
-                    />
-                  ))}
+                {opponent ? (
+                  <>
+                    <View style={{ marginTop: space.md }}>
+                      <ListGroup>
+                        <ListRow icon={icons.opponent} title={`What ${opponent.name} plays`} onPress={() => router.push(`/opponent?id=${opponent.id}`)} last />
+                      </ListGroup>
+                    </View>
+                    {sides.length > 1 ? (
+                      <>
+                        <Text style={styles.label}>You play</Text>
+                        <Segmented
+                          options={[{ value: 'any', label: 'Either' }, ...sides.map((s) => ({ value: s as string, label: SIDE_NAMES[s] }))]}
+                          value={colour ?? 'any'}
+                          onChange={(v) => setColour(v === 'any' ? null : (v as Side))}
+                        />
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.label}>Opening</Text>
+                    <Card onPress={() => setPicking(true)} style={styles.opening}>
+                      <View style={styles.preview} pointerEvents="none">
+                        <Board fen={(picked && openingFen(picked.view, picked.group)) || START_FEN} size={PREVIEW} orientation={picked?.group.side ?? 'w'} coordinates={false} />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={type.headline} numberOfLines={2}>
+                          {picked?.title ?? 'Any opening'}
+                        </Text>
+                        <Text style={type.callout}>{picked ? `You play ${SIDE_NAMES[picked.group.side]}` : 'A surprise from your lines'}</Text>
+                      </View>
+                      <Text style={styles.change}>Change</Text>
+                    </Card>
+                  </>
+                )}
+
+                <Text style={styles.label}>Strength</Text>
+                <Card style={styles.strength}>
+                  <Text style={styles.rating}>{scales.fide ?? 'Under 1400'}</Text>
+                  <Text style={[type.headline, { textAlign: 'center' }]}>FIDE</Text>
+                  <Text style={[type.callout, { textAlign: 'center' }]}>
+                    Lichess {scales.lichess} · Chess.com {scales.chesscom}
+                  </Text>
+                  <RatingSlider
+                    value={rating}
+                    min={RATING_MIN}
+                    max={RATING_MAX}
+                    step={RATING_STEP}
+                    onChange={setRating}
+                    accessibilityLabel="Opponent strength"
+                    valueText={`${scales.fide ?? 'Under 1400'} FIDE, ${scales.lichess} on Lichess`}
+                  />
                 </Card>
+                {book.kind !== 'ready' ? (
+                  <Text style={styles.note}>
+                    Without the opening book, the opponent picks among the replies you have prepared. Download it in Settings →
+                    Opening book.
+                  </Text>
+                ) : null}
+                <Button title="Start game" icon={icons.play} onPress={start} style={{ marginTop: space.lg }} />
               </>
             )}
-
-            <SectionLabel>Opponent strength</SectionLabel>
-            <Card style={{ gap: space.sm }}>
-              <View style={styles.ratings}>
-                <Rating label="Lichess" value={String(scales.lichess)} />
-                <Rating label="Chess.com" value={`~${scales.chesscom}`} />
-                <Rating label="FIDE" value={scales.fide ? `~${scales.fide}` : '<1400'} />
-              </View>
-              <RatingSlider
-                value={rating}
-                min={RATING_MIN}
-                max={RATING_MAX}
-                step={RATING_STEP}
-                onChange={setRating}
-                accessibilityLabel="Opponent strength"
-              />
-              <Text style={styles.note}>
-                {opponent
-                  ? `${opponent.name}'s own moves come first, as often as they play them. Once you are past those and your lines, Stockfish plays at about this strength.`
-                  : `While you are in your lines the opponent plays real moves, as often as ${rating >= 2000 ? 'players rated 2000+' : 'Lichess players'} choose them. Once you are out of them, Stockfish plays at about this strength.`}{' '}
-                The other sites' ratings are a rough guide.
-              </Text>
-            </Card>
-            {book.kind !== 'ready' ? (
-              <Text style={styles.note}>
-                Without the opening book, the opponent picks among the replies you have prepared. Download it in Settings →
-                Opening book.
-              </Text>
-            ) : null}
-            <Button title="Start" icon={icons.play} onPress={start} style={{ marginTop: space.lg }} />
           </>
         )}
       </ScrollView>
+      <Modal visible={picking} transparent animationType="slide" onRequestClose={() => setPicking(false)}>
+        <View style={styles.sheetBack}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicking(false)} accessibilityLabel="Close" />
+          <View style={styles.sheet}>
+            <Text style={[type.title, { marginBottom: space.md, marginHorizontal: space.md }]}>Choose an opening</Text>
+            <ScrollView>
+              {[{ key: RANDOM, title: 'Any opening', side: undefined }, ...groups.map((g) => ({ key: g.key, title: g.title, side: g.group.side }))].map((g) => (
+                <Choice
+                  key={g.key}
+                  label={g.title}
+                  side={g.side}
+                  on={choice === g.key}
+                  onPress={() => {
+                    setChoice(g.key);
+                    setPicking(false);
+                  }}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
+  );
+}
+
+function Chip({ label, icon, on, onPress }: { label: string; icon?: IconName; on?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole={icon ? 'button' : 'radio'}
+      accessibilityState={icon ? undefined : { selected: !!on }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.7 }]}
+    >
+      {icon ? <Icon name={icon} size={13} color={colors.accent} /> : null}
+      <Text style={[styles.chipText, on && { color: colors.accent }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -387,7 +440,7 @@ function GameView({
           <Text style={[type.headline, { flex: 1 }]} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={styles.vs}>vs ~{scales.lichess}</Text>
+          <Text style={styles.vs}>{scales.fide ? `vs ~${scales.fide} FIDE` : 'vs under 1400 FIDE'}</Text>
           <HelpButton page="game" />
         </View>
         <View style={{ alignItems: 'center' }}>
@@ -508,39 +561,40 @@ function EventRow({ event }: { event: SparEvent }) {
   );
 }
 
-function Choice({ label, detail, side, person, on, onPress }: { label: string; detail?: string; side?: Side; person?: boolean; on: boolean; onPress: () => void }) {
+function Choice({ label, side, on, onPress }: { label: string; side?: Side; on: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[styles.choice, on && styles.choiceOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
-      {side ? <SideDot side={side} /> : person ? <Icon name={icons.opponent} size={14} color={colors.muted} /> : <Text style={styles.dice}>🎲</Text>}
-      <View style={{ flex: 1 }}>
-        <Text style={[type.body, on && { fontWeight: '700' }]}>{label}</Text>
-        {detail ? <Text style={styles.note}>{detail}</Text> : null}
-      </View>
-      <View style={[styles.radio, on && styles.radioOn]} />
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.choice, on && styles.choiceOn, pressed && { opacity: 0.7 }]}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on }}
+    >
+      <View style={{ width: 14, alignItems: 'center' }}>{side ? <SideDot side={side} /> : <Icon name={icons.random} size={14} color={colors.muted} />}</View>
+      <Text style={[type.body, { flex: 1, fontSize: 16 }, on && { fontWeight: '700' }]}>{label}</Text>
+      {on ? <Icon name={icons.tick} size={15} color={colors.accent} /> : null}
     </Pressable>
-  );
-}
-
-function Rating({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={{ flex: 1, alignItems: 'center' }}>
-      <Text style={styles.ratingValue}>{value}</Text>
-      <Text style={type.caption}>{label}</Text>
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl, gap: space.sm },
-  list: { padding: space.xs, gap: 2 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.sm },
+  content: { padding: space.page, paddingTop: space.sm, paddingBottom: space.xxl },
+  label: { ...type.headline, marginTop: space.xl, marginBottom: space.md, marginLeft: space.xs },
+  // Reaches the edges of the screen, past the page's own margins.
+  chips: { marginTop: space.md, marginHorizontal: -space.page, flexGrow: 0 },
+  chipRow: { gap: space.sm, paddingHorizontal: space.page },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 42, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1.5, borderColor: 'transparent' },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  chipText: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  opening: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.md },
+  preview: { width: PREVIEW, height: PREVIEW, borderRadius: radius.sm, overflow: 'hidden' },
+  change: { color: colors.accent, fontSize: 15, fontWeight: '600', paddingRight: space.sm },
+  strength: { gap: space.xs, padding: space.xl },
+  rating: { ...type.number, textAlign: 'center' },
+  sheetBack: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
+  sheet: { maxHeight: '75%', backgroundColor: colors.card, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.md, paddingTop: space.xl, paddingBottom: space.xxl },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 14, borderRadius: radius.sm },
   choiceOn: { backgroundColor: colors.accentSoft },
-  dice: { fontSize: 14 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.border },
-  radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
-  ratings: { flexDirection: 'row', paddingTop: space.sm },
-  ratingValue: { color: colors.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
   note: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   gameHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
   vs: { color: colors.muted, fontSize: 13, fontWeight: '600' },

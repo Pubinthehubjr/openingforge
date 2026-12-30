@@ -10,6 +10,7 @@ import { Chess } from 'chess.js';
 import { analysePath } from '../../lib/analysis';
 import { DrillLine, allLines, dueLines, linesEnding, linesThrough, shuffled, swapIn } from '../../lib/drill';
 import { SIDE_IDS, SIDE_NAMES, findGroup, groupKey, groupView, lineGroupName, openingTitle, parseKey, playedAsBoth } from '../../lib/groups';
+import { ALL } from '../../lib/race';
 import { MoveInput, ROOT_ID, isUserMove, moveLabel } from '../../lib/repertoire';
 import { PlanTask, taskLines } from '../../lib/plan';
 import { recordPractice } from '../../lib/practiceService';
@@ -36,13 +37,14 @@ export default function Drill() {
   useTimed('drill');
   const { get, update, repertoires, loaded } = useRepertoires();
   // "w" drills every White line, "w:Italian Game" only that opening's lines, and "due" the lines due, of
-  // either colour, as Home does.
+  // either colour, as Home does. ALL drills everything.
   const dueOnly = id === 'due';
   const planned = id === 'plan';
   const trouble = id === 'trouble' || (planned && taskKind === 'trouble'); // only the moves that keep going wrong
+  const everything = id === ALL;
   const key = parseKey(id ?? '');
   const both = useMemo(() => playedAsBoth(repertoires), [repertoires]);
-  const title = planned ? "today's plan" : trouble ? 'trouble spots' : dueOnly ? 'lines due' : !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
+  const title = planned ? "today's plan" : trouble ? 'trouble spots' : dueOnly ? 'lines due' : everything ? 'All openings' : !key ? '' : key.name ? openingTitle(key.name, key.side, both) : `All ${SIDE_NAMES[key.side]} lines`;
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width, 520);
 
@@ -98,6 +100,7 @@ export default function Drill() {
       if (task) all = taskLines(task, (['w', 'b'] as const).map((s) => get(SIDE_IDS[s])!));
     } else if (trouble) all = troubleLines((['w', 'b'] as const).map((s) => get(SIDE_IDS[s])!));
     else if (dueOnly) all = (['w', 'b'] as const).flatMap((s) => dueLines(get(SIDE_IDS[s])!));
+    else if (everything) all = (['w', 'b'] as const).flatMap((s) => allLines(get(SIDE_IDS[s])!));
     else if (key) {
       const whole = get(SIDE_IDS[key.side])!;
       const group = key.name ? findGroup(whole, key.name) : undefined;
@@ -106,7 +109,7 @@ export default function Drill() {
     }
     setEveryLine(all);
     startRound(all, about);
-  }, [loaded, planned, taskKind, dueOnly, trouble, key, focus, only, about, get, startRound]);
+  }, [loaded, planned, taskKind, dueOnly, everything, trouble, key, focus, only, about, get, startRound]);
 
   const line = lines?.[index];
   const sideId = SIDE_IDS[line?.side ?? 'w'];
@@ -320,22 +323,21 @@ export default function Drill() {
                 ? `You solved ${lines.length === 1 ? `the ${one}` : `all ${lines.length} ${many}`} with no mistakes or hints.`
                 : `You solved ${solved} of ${lines.length} ${lines.length === 1 ? one : many} with no mistakes or hints.`}
             </Text>
-            {planned ? <Button title="Back to today's plan" onPress={() => router.back()} /> : null}
+            <Button title={planned ? "Back to today's plan" : 'Done'} onPress={() => router.back()} />
             {wrongLines.length > 0 ? (
-              <Button title={`Drill ${many} with mistakes (${wrongLines.length})`} kind={planned ? 'secondary' : 'primary'} onPress={() => startRound(wrongLines, trouble ? 'Moves with mistakes' : 'Lines with mistakes')} />
-            ) : null}
-            <Button
-              title={trouble ? 'Drill them again' : only ? (everyLine.length === 1 ? 'Drill it again' : 'Drill these again') : 'Drill all lines'}
-              kind={planned || wrongLines.length > 0 ? 'secondary' : 'primary'}
-              onPress={() => startRound(everyLine, about)}
-            />
-            <Button
-              title={opening ? `Add to ${openingTitle(opening.name!, opening.side, both)} repertoire` : 'Add to a repertoire'}
-              kind="secondary"
-              onPress={() =>
-                opening ? router.replace(`/rep/${encodeURIComponent(openings[0])}`) : router.dismissTo('/repertoires')
-              }
-            />
+              <Button
+                title={`Drill ${many} with mistakes (${wrongLines.length})`}
+                kind="secondary"
+                onPress={() => startRound(wrongLines, trouble ? 'Moves with mistakes' : 'Lines with mistakes')}
+              />
+            ) : (
+              <Button
+                title={trouble ? 'Drill them again' : only ? (everyLine.length === 1 ? 'Drill it again' : 'Drill these again') : 'Drill all again'}
+                kind="secondary"
+                onPress={() => startRound(everyLine, about)}
+              />
+            )}
+            {opening ? <Button title="Open in Repertoires" kind="ghost" onPress={() => router.replace(`/rep/${encodeURIComponent(openings[0])}`)} /> : null}
           </Card>
         ) : finished ? (
           <>

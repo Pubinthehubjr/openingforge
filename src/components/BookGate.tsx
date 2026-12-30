@@ -69,7 +69,7 @@ export function withBook(title: string, Screen: React.ComponentType): React.Comp
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
+  content: { padding: space.page, paddingTop: space.sm, paddingBottom: space.xxl },
   card: { gap: space.md, padding: space.xl },
   error: { ...type.callout, color: colors.bad },
 });

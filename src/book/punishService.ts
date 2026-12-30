@@ -3,9 +3,10 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useEngine } from '../engine/EngineProvider';
 import { patient } from '../engine/patient';
+import { shuffled } from '../lib/drill';
 import type { Group } from '../lib/groups';
 import type { Evaluate } from '../lib/mistakes';
-import { PunishRecords, Puzzle, ROUND, again, extend, fresh, mergeRecords, record } from '../lib/punishRound';
+import { PunishRecords, Puzzle, ROUND, Source, again, extend, fresh, mergeRecords, record, takeTurns } from '../lib/punishRound';
 import type { Repertoire } from '../lib/repertoire';
 import { Grade, Punishment, Suspect, grade, gradeAhead, knownGrade, punish, staysIn, suspects } from './blunders';
 import { getBook } from './bookStore';
@@ -58,6 +59,8 @@ export function recordPunish(key: string, right: boolean): void {
 const MIN_HINT = 0.01;
 /** Give up on finding more after this many moves in one go. */
 const MAX_SEARCH = 150;
+/** With several openings, look at this many in one before going on to the next. */
+const TURN = 10;
 
 /** The moves to check in each opening, until the repertoire's moves change. */
 const remembered = new WeakMap<Repertoire['nodes'], Map<string, Suspect[]>>();
@@ -122,8 +125,14 @@ export interface PunishRound {
   restart: () => void;
 }
 
-/** A round of blunders in an opening: ones not practised yet, looking for more if there are too few. */
-export function usePunishRound(rep: Repertoire | undefined, group: Group | undefined): PunishRound {
+/** An opening to look for blunders in. */
+export interface PunishTarget {
+  rep: Repertoire;
+  group: Group;
+}
+
+/** A round of blunders in one opening or several: ones not practised yet, looking for more if there are too few. */
+export function usePunishRound(targets: PunishTarget[]): PunishRound {
   const { evaluate, stop, status } = useEngine();
   const loaded = useSyncExternalStore(
     (l) => (listeners.add(l), () => listeners.delete(l)),
@@ -137,10 +146,11 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
   const round = useRef<Puzzle[]>([]);
   /** Whether the screen is in front. */
   const front = useRef(false);
+  const which = targets.map((t) => `${t.rep.id}:${t.group.name}`).join('|');
 
   useFocusEffect(
     useCallback(() => {
-      if (!rep || !group || !loaded) return;
+      if (targets.length === 0 || !loaded) return;
       let live = true;
       front.current = true;
       let asking = false;
@@ -148,42 +158,62 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
       const timer = setTimeout(async () => {
         const book = getBook();
         if (!book) return;
-        const all = remembered.get(rep.nodes)?.get(group.name) ?? (await suspects(rep, (fen) => book.movesFromFen(fen), group, () => new Promise((r) => setTimeout(r, 0))));
-        if (!remembered.has(rep.nodes)) remembered.set(rep.nodes, new Map());
-        remembered.get(rep.nodes)!.set(group.name, all);
-        if (!live) return;
-        const mine = all.flatMap((s) => known(s) ?? []).filter((p) => staysIn(p, group));
         const add = (more: Puzzle[]) => {
           round.current = extend(round.current, more);
           setPuzzles(round.current);
         };
-        add(fresh(mine, state.records));
-        try {
-          if (round.current.length < ROUND) {
+        const mine: Puzzle[] = [];
+        const ask = inBackground(evaluate, () => live);
+        let tried = 0;
+        let waiting = false; // for the engine
+        let interrupted = false;
+
+        const open = async ({ rep, group }: PunishTarget): Promise<Source> => {
+          const all = remembered.get(rep.nodes)?.get(group.name) ?? (await suspects(rep, (fen) => book.movesFromFen(fen), group, () => wait(0)));
+          if (!remembered.has(rep.nodes)) remembered.set(rep.nodes, new Map());
+          remembered.get(rep.nodes)!.set(group.name, all);
+          const found = live ? all.flatMap((s) => known(s) ?? []).filter((p) => staysIn(p, group)) : [];
+          mine.push(...found);
+          let at = 0;
+          const search = async () => {
             if (status === 'error') throw new Error('Stockfish could not start');
-            if (status !== 'ready') return; // This runs again once it is.
-            const ask = inBackground(evaluate, () => live);
-            let tried = 0;
-            for (const s of all) {
-              if (round.current.length >= ROUND || tried >= MAX_SEARCH || s.hint < MIN_HINT) break;
+            if (status !== 'ready') {
+              waiting = true;
+              return false;
+            }
+            for (let turn = 0; turn < TURN; ) {
+              const s = all[at++];
+              if (!s || tried >= MAX_SEARCH || s.hint < MIN_HINT) return false;
               if (state.checked[s.key] !== undefined || !staysIn(s, group)) continue;
               tried++;
+              turn++;
               asking = true;
-              const found = await punish(ask, s);
+              const punishment = await punish(ask, s);
               asking = false;
               // The screen has gone, or something else is using the engine.
-              if (found === null || !live) return;
-              set({ checked: { ...state.checked, [s.key]: found || 0 } });
-              if (found) add([{ ...s, ...found }]);
-              if (found || tried % 10 === 0) save();
+              if (punishment === null || !live) {
+                interrupted = true;
+                return false;
+              }
+              set({ checked: { ...state.checked, [s.key]: punishment || 0 } });
+              if (punishment || tried % 10 === 0) save();
+              if (punishment) return { ...s, ...punishment };
             }
-            save();
-          }
+            return null;
+          };
+          return { known: fresh(found, state.records), search };
+        };
+
+        const order = targets.length > 1 ? shuffled(targets) : targets;
+        try {
+          await takeTurns(order.map((t) => () => open(t)), (p) => add([p]), () => !live || interrupted || round.current.length >= ROUND);
+          save();
         } catch (e) {
           console.warn('Could not look for blunders', e);
           if (live) setFailed(true);
         }
-        if (!live) return;
+        if (!live || interrupted) return;
+        if (waiting && round.current.length < ROUND) return; // This runs again once the engine is ready.
         add(again(mine, state.records));
         setSearching(false);
       }, 50);
@@ -196,7 +226,7 @@ export function usePunishRound(rep: Repertoire | undefined, group: Group | undef
       };
       // The repertoire doesn't change while this screen is open.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [rep?.id, group?.name, loaded, status, evaluate, stop, attempt]),
+    }, [which, loaded, status, evaluate, stop, attempt]),
   );
 
   const ready = useRef(false);

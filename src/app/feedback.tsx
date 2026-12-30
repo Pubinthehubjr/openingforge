@@ -49,7 +49,7 @@ export default function Feedback() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, gap: space.lg },
+  content: { padding: space.page, gap: space.lg },
   input: {
     ...type.body,
     minHeight: 160,

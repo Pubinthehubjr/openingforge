@@ -137,7 +137,7 @@ export default function BookScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
+  content: { padding: space.page, gap: space.md, paddingBottom: space.xxl },
   card: { backgroundColor: colors.card, borderRadius: radius.md, padding: space.lg, gap: space.md },
   muted: { ...type.callout },
   error: { ...type.callout, color: colors.bad },

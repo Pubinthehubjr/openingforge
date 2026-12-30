@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Analysis, formatEval, useEngine } from '../engine/EngineProvider';
-import { colors } from '../theme';
+import { colors, radius } from '../theme';
 
 interface Props {
   fen: string;
@@ -48,7 +48,7 @@ export function EnginePanel({ fen, enabled, onToggle, onAnalysis, onPlayLine, hi
         ) : null}
         <View style={{ flex: 1 }} />
         <Pressable onPress={onToggle} style={[styles.toggle, enabled && styles.toggleOn]}>
-          <Text style={styles.toggleText}>{enabled ? 'On' : 'Off'}</Text>
+          <Text style={[styles.toggleText, enabled && { color: colors.accent }]}>{enabled ? 'On' : 'Off'}</Text>
         </Pressable>
       </View>
       {!enabled ? null : engine.status === 'loading' ? (
@@ -93,12 +93,12 @@ function evalToShare(cp?: number, mate?: number): number {
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.card, borderRadius: 10, padding: 10, gap: 6 },
+  wrap: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, gap: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: colors.text, fontWeight: '700' },
   depth: { color: colors.muted, fontSize: 12 },
   toggle: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: colors.cardAlt },
-  toggleOn: { backgroundColor: colors.good },
+  toggleOn: { backgroundColor: colors.accentSoft },
   toggleText: { color: colors.text, fontWeight: '600', fontSize: 12 },
   muted: { color: colors.muted, fontSize: 13 },
   bar: { height: 6, borderRadius: 3, backgroundColor: '#000', flexDirection: 'row', overflow: 'hidden' },

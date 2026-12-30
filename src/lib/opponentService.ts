@@ -53,6 +53,8 @@ export function useOpponents(): OpponentsState {
   );
 }
 
+export const opponentById = (id: string | null) => state.list.find((o) => o.id === id);
+
 async function keep(list: Opponent[], changed?: Opponent) {
   const gone = state.list.filter((o) => !list.some((x) => x.id === o.id));
   set({ list });

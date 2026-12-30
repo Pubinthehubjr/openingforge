@@ -13,7 +13,7 @@ import { endOf, phaseOf } from '../lib/tournament';
 import { useRepertoires } from '../lib/store';
 import { nudgeToday, setPlan, setPlanDone, useTraining } from '../lib/trainingService';
 import { colors, radius, space, type } from '../theme';
-import { Button, Card, Icon, icons } from './ui';
+import { Button, Card, Icon, IconName, ProgressRing, icons } from './ui';
 
 export interface TodayPlan {
   tasks: { task: PlanTask; left: number }[];
@@ -110,68 +110,104 @@ export function PlanCard({ plan, due, day }: { plan: TodayPlan; due: number; day
     router.push(`/drill/plan?task=${task.kind}`);
   };
 
+  const total = plan.tasks.reduce((n, t) => n + t.task.targets.length, 0);
+  const left = plan.tasks.reduce((n, t) => n + t.left, 0);
   return (
     <Card style={styles.card}>
-      <View style={{ gap: space.xs }}>
-        <Text style={type.caption}>Today's plan</Text>
-        <Text style={type.title}>{plan.minutes === 1 ? '1 minute' : `${plan.minutes} minutes`}</Text>
-        {plan.reason ? <Text style={type.callout}>{plan.reason}</Text> : null}
+      <View style={styles.head}>
+        <ProgressRing value={total ? (total - left) / total : 0} size={104} stroke={7}>
+          {next ? (
+            <>
+              <Text style={styles.minutes}>{plan.minutes}</Text>
+              <Text style={styles.unit}>{plan.minutes === 1 ? 'minute' : 'minutes'}</Text>
+            </>
+          ) : (
+            <Icon name={icons.tick} size={34} color={colors.accent} />
+          )}
+        </ProgressRing>
+        <View style={{ flex: 1, gap: space.xs }}>
+          <Text style={type.title}>{next ? "Today's plan" : 'Done for today'}</Text>
+          {plan.reason && next ? <Text style={type.callout}>{plan.reason}</Text> : null}
+          {next && plan.canNudge && (plan.canNudge.less || plan.canNudge.more) ? (
+            <View style={styles.nudges}>
+              <Nudge icon={icons.minus} label="Less today" disabled={!plan.canNudge.less} onPress={() => nudgeToday(day, -1)} />
+              <Nudge icon={icons.add} label="More today" disabled={!plan.canNudge.more} onPress={() => nudgeToday(day, 1)} />
+            </View>
+          ) : null}
+        </View>
       </View>
 
-      {plan.tasks.map(({ task, left }) => (
-        <Pressable
-          key={task.kind}
-          accessibilityRole="button"
-          accessibilityLabel={`${taskTitle(task)}${left === 0 ? ', done' : ''}`}
-          disabled={left === 0}
-          onPress={() => open(task)}
-          style={({ pressed }) => [styles.task, pressed && { opacity: 0.7 }]}
-        >
-          {left === 0 ? <Icon name={icons.check} size={24} color={colors.good} /> : <View style={styles.circle} />}
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[type.headline, left === 0 && styles.done]}>{taskTitle(task)}</Text>
-            {left > 0 ? (
-              <Text style={type.callout}>
-                {[task.about, left < task.targets.length ? `${left} left` : `about ${task.minutes} min`].filter(Boolean).join(' · ')}
-              </Text>
-            ) : null}
-          </View>
-          {left > 0 ? <Icon name={icons.chevron} size={13} color={colors.faint} /> : null}
-        </Pressable>
-      ))}
+      <View>
+        {plan.tasks.map(({ task, left: todo }, i) => (
+          <Pressable
+            key={task.kind}
+            accessibilityRole="button"
+            accessibilityLabel={`${taskTitle(task)}${todo === 0 ? ', done' : ''}`}
+            disabled={todo === 0}
+            onPress={() => open(task)}
+            style={({ pressed }) => [styles.task, pressed && { opacity: 0.6 }]}
+          >
+            <View style={styles.rail}>
+              <View style={[styles.line, i === 0 && { backgroundColor: 'transparent' }]} />
+              <View style={[styles.bullet, todo === 0 && styles.bulletDone, next?.task === task && styles.bulletNext]}>
+                {todo === 0 ? <Icon name={icons.tick} size={10} color={colors.onAccent} /> : null}
+              </View>
+              <View style={[styles.line, i === plan.tasks.length - 1 && { backgroundColor: 'transparent' }]} />
+            </View>
+            <View style={styles.taskText}>
+              <Text style={[styles.taskTitle, todo === 0 && { color: colors.faint }]}>{taskTitle(task)}</Text>
+              {task.about && todo > 0 ? (
+                <Text style={type.callout} numberOfLines={1}>
+                  {task.about}
+                </Text>
+              ) : null}
+            </View>
+            {todo > 0 ? <Text style={styles.time}>{todo < task.targets.length ? `${todo} left` : `${task.minutes} min`}</Text> : null}
+          </Pressable>
+        ))}
+      </View>
 
       {next ? (
         <Button title={started ? 'Continue' : 'Start'} icon={icons.play} onPress={() => open(next.task)} />
-      ) : (
-        <Text style={[type.headline, { color: colors.good }]}>Done for today</Text>
-      )}
-      {next && plan.canNudge && (plan.canNudge.less || plan.canNudge.more) ? (
-        <View style={styles.nudges}>
-          {plan.canNudge.less ? <Nudge label="Less today" onPress={() => nudgeToday(day, -1)} /> : null}
-          {plan.canNudge.more ? <Nudge label="More today" onPress={() => nudgeToday(day, 1)} /> : null}
-        </View>
-      ) : null}
-      {!next && due > 0 ? (
+      ) : due > 0 ? (
         <Button title={`Drill the ${due} ${due === 1 ? 'line' : 'lines'} still due`} kind="secondary" onPress={() => router.push('/drill/due')} />
       ) : null}
     </Card>
   );
 }
 
-function Nudge({ label, onPress }: { label: string; onPress: () => void }) {
+function Nudge({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={({ pressed }) => [styles.nudge, pressed && { opacity: 0.6 }]}>
-      <Text style={styles.nudgeText}>{label}</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.nudge, disabled && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}
+    >
+      <Icon name={icon} size={13} color={colors.text} />
+      <Text style={styles.nudgeText}>{label.split(' ')[0]}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.lg, padding: space.xl },
-  nudges: { flexDirection: 'row', justifyContent: 'center', gap: space.sm },
-  nudge: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.cardAlt },
-  nudgeText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
-  task: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.faint, margin: 1 },
-  done: { color: colors.muted, textDecorationLine: 'line-through' },
+  card: { gap: space.xl, padding: space.xl },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  minutes: { color: colors.text, fontSize: 34, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  unit: { color: colors.muted, fontSize: 12, fontWeight: '600', marginTop: -2 },
+  nudges: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.cardAlt },
+  nudgeText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  task: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54 },
+  rail: { alignSelf: 'stretch', width: 18, alignItems: 'center' },
+  line: { flex: 1, width: 2, backgroundColor: colors.border },
+  bullet: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  bulletNext: { borderColor: colors.accent },
+  bulletDone: { backgroundColor: colors.accent, borderColor: colors.accent },
+  taskText: { flex: 1, gap: 1, paddingVertical: space.sm },
+  taskTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  time: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
 });

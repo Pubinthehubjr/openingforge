@@ -7,7 +7,7 @@ import { withBook } from '../../components/BookGate';
 import { useToday } from '../../components/PlanCard';
 import { StreakCard } from '../../components/StreakCard';
 import { TournamentSheet } from '../../components/TournamentCard';
-import { Button, Card, ListGroup, ListRow, ProgressBar, ScreenTitle, SectionLabel, icons } from '../../components/ui';
+import { Button, Card, Icon, IconName, ListGroup, ListRow, ProgressBar, ScreenTitle, SectionLabel, icons } from '../../components/ui';
 import { ActivityWeek, activityWeek, duration } from '../../lib/activity';
 import { FOLLOW_GAMES, followedMoves } from '../../lib/gameScan';
 import { refreshGames, useGames, useScan } from '../../lib/gamesService';
@@ -19,7 +19,7 @@ import { trainingSummary } from '../../lib/stats';
 import { useRepertoires } from '../../lib/store';
 import { useWeeklyGoals } from '../../lib/useWeeklyGoals';
 import { setGoals, useTraining } from '../../lib/trainingService';
-import { colors, space, type } from '../../theme';
+import { colors, radius, space, type } from '../../theme';
 
 export default withBook('Progress', Progress);
 
@@ -59,18 +59,23 @@ function Progress() {
             <Text style={type.callout}>{duration(before.total)} last week</Text>
           </View>
           <Bars week={week} />
-          <View style={{ gap: space.md }}>
-            <Row label="Drilling" value={duration(week.drill)} />
-            <Row label="Repertoires" value={duration(week.repertoire)} />
-            <Row label="Playing here" value={duration(week.play)} />
-            <Row label="Rapid games" value={counted(week.rapid.games, week.rapid.seconds)} />
-            <Row label="Blitz games" value={counted(week.blitz.games, week.blitz.seconds)} />
-            <Row label="Puzzles" value={counted(week.puzzles.count, week.puzzles.seconds)} />
-          </View>
-          {games.username ? null : (
-            <Button title="Count my Lichess games" kind="secondary" onPress={() => router.push('/games')} />
-          )}
         </Card>
+
+        <View style={styles.grid}>
+          <Amount icon={icons.train} label="Drilling" value={duration(week.drill)} />
+          <Amount icon={icons.repertoires} label="Repertoires" value={duration(week.repertoire)} />
+          <Amount icon={icons.play} label="Playing here" value={duration(week.play)} />
+          <Amount icon={icons.clock} label="Rapid games" value={`${week.rapid.games}`} time={week.rapid.seconds} />
+          <Amount icon={icons.race} label="Blitz games" value={`${week.blitz.games}`} time={week.blitz.seconds} />
+          <Amount icon={icons.gap} label="Puzzles" value={`${week.puzzles.count}`} time={week.puzzles.seconds} />
+        </View>
+        {games.username ? null : (
+          <View style={{ marginTop: space.md }}>
+            <ListGroup>
+              <ListRow icon={icons.games} title="Count my Lichess games" onPress={() => router.push('/games')} last />
+            </ListGroup>
+          </View>
+        )}
 
         <SectionLabel>Weekly goals</SectionLabel>
         <Card style={[styles.card, { marginTop: 0 }]}>
@@ -135,7 +140,19 @@ function Progress() {
   );
 }
 
-const counted = (n: number, seconds: number) => (seconds >= 30 ? `${n} · ${duration(seconds)}` : `${n}`);
+/** One kind of training this week. Games and puzzles have a number, and their time beside the label. */
+function Amount({ icon, label, value, time = 0 }: { icon: IconName; label: string; value: string; time?: number }) {
+  return (
+    <View style={styles.amount}>
+      <Icon name={icon} size={16} color={colors.accent} />
+      <Text style={styles.amountValue}>{value}</Text>
+      <Text style={styles.amountLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      {time >= 30 ? <Text style={[styles.amountLabel, { color: colors.faint }]}>{duration(time)}</Text> : null}
+    </View>
+  );
+}
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const BAR = 72;
@@ -175,7 +192,7 @@ function Goal({ label, done, goal }: { label: string; done: number; goal: number
   return (
     <View style={{ gap: space.sm }}>
       <Row label={label} value={`${done} of ${goal}`} />
-      <ProgressBar value={done / goal} color={done >= goal ? colors.good : colors.accent} />
+      <ProgressBar value={done / goal} />
     </View>
   );
 }
@@ -191,8 +208,12 @@ function Stat({ value, label }: { value: number; label: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingTop: space.sm, paddingBottom: space.xxl },
-  card: { gap: space.lg },
+  content: { padding: space.page, paddingTop: space.sm, paddingBottom: space.xxl },
+  card: { gap: space.lg, padding: space.xl },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
+  amount: { flexGrow: 1, flexBasis: '30%', backgroundColor: colors.card, borderRadius: radius.md, padding: space.md, gap: 2 },
+  amountValue: { color: colors.text, fontSize: 18, fontWeight: '700', marginTop: space.sm, fontVariant: ['tabular-nums'] },
+  amountLabel: { color: colors.muted, fontSize: 13 },
   total: { ...type.title, fontSize: 30, marginTop: space.xs },
   bars: { flexDirection: 'row', gap: space.sm },
   barColumn: { flex: 1, alignItems: 'center', gap: 6 },

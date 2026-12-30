@@ -27,6 +27,10 @@ export const icons = {
   first: { ios: 'chevron.left.2', android: 'keyboard_double_arrow_left' },
   last: { ios: 'chevron.right.2', android: 'keyboard_double_arrow_right' },
   flip: { ios: 'arrow.up.arrow.down', android: 'swap_vert' },
+  random: { ios: 'shuffle', android: 'shuffle' },
+  tick: { ios: 'checkmark', android: 'check' },
+  minus: { ios: 'minus', android: 'remove' },
+  gap: { ios: 'puzzlepiece.fill', android: 'extension' },
   check: { ios: 'checkmark.circle.fill', android: 'check_circle' },
   backup: { ios: 'externaldrive.fill', android: 'backup' },
   info: { ios: 'info.circle.fill', android: 'info' },
@@ -109,8 +113,10 @@ export function Card({ children, style, onPress, onLongPress }: {
 }
 
 /** Large screen title, as on iOS, with an optional round action button on the right. */
-export function ScreenTitle({ title, subtitle, action, help }: {
+export function ScreenTitle({ title, subtitle, action, help, extra }: {
   title: string;
+  /** Something small before the buttons. */
+  extra?: React.ReactNode;
   /** The page whose explainer to offer. */
   help?: HelpPage;
   subtitle?: string;
@@ -123,16 +129,17 @@ export function ScreenTitle({ title, subtitle, action, help }: {
         <Text style={type.largeTitle}>{title}</Text>
         {subtitle ? <Text style={[type.callout, { marginTop: 2 }]}>{subtitle}</Text> : null}
       </View>
-      {help ? <HelpButton page={help} style={action && { marginRight: space.lg }} /> : null}
+      {extra}
+      {help ? <HelpButton page={help} style={[styles.quietButton, action && { marginRight: space.sm }]} /> : null}
       {action ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={action.label}
           onPress={action.onPress}
           hitSlop={8}
-          style={({ pressed }) => [styles.roundButton, action.quiet && { backgroundColor: colors.cardAlt }, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.roundButton, action.quiet && { backgroundColor: colors.card }, pressed && styles.pressed]}
         >
-          <Icon name={action.icon} size={18} color={action.quiet ? colors.text : colors.onAccent} />
+          <Icon name={action.icon} size={18} color={action.quiet ? colors.muted : colors.onAccent} />
         </Pressable>
       ) : null}
     </View>
@@ -150,7 +157,7 @@ export function HelpButton({ page, style }: { page: string; style?: StyleProp<Vi
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={`Help: ${topic.title}`} onPress={() => setOpen(true)} hitSlop={10} style={style}>
-        <Icon name={icons.help} size={24} color={colors.muted} />
+        <Icon name={icons.help} size={style ? 20 : 24} color={colors.muted} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
         <View style={styles.helpBackdrop}>
@@ -179,8 +186,40 @@ export function HelpButton({ page, style }: { page: string; style?: StyleProp<Vi
   );
 }
 
+/** One choice out of a few, side by side. */
+export function Segmented<T extends string>({ options, value, onChange }: {
+  options: { value: T; label: string; icon?: IconName }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.segments} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => {
+              if (!on) void Haptics.selectionAsync();
+              onChange(o.value);
+            }}
+            style={[styles.segment, on && styles.segmentOn]}
+          >
+            {o.icon ? <Icon name={o.icon} size={14} color={on ? colors.accent : colors.muted} /> : null}
+            <Text style={[styles.segmentText, on && { color: colors.text }]} numberOfLines={1}>
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function SectionLabel({ children }: { children: string }) {
-  return <Text style={[type.caption, styles.sectionLabel]}>{children}</Text>;
+  return <Text style={[type.headline, styles.sectionLabel]}>{children}</Text>;
 }
 
 /** A circular progress indicator from 0 to 1, with content in the middle. */
@@ -250,9 +289,8 @@ export function SideDot({ side, size = 12 }: { side: 'w' | 'b'; size?: number })
 }
 
 /** A row in a grouped list, like iOS Settings. Put rows inside <ListGroup>. */
-export function ListRow({ icon, iconColor = colors.accent, title, detail, onPress, last, right }: {
+export function ListRow({ icon, title, detail, onPress, last, right }: {
   icon?: IconName;
-  iconColor?: string;
   title: string;
   detail?: string;
   onPress?: () => void;
@@ -268,8 +306,8 @@ export function ListRow({ icon, iconColor = colors.accent, title, detail, onPres
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.cardAlt }]}
     >
       {icon ? (
-        <View style={[styles.rowIcon, { backgroundColor: iconColor }]}>
-          <Icon name={icon} size={15} color={colors.white} />
+        <View style={styles.rowIcon}>
+          <Icon name={icon} size={16} color={colors.accent} />
         </View>
       ) : null}
       <View style={[styles.rowBody, !last && styles.rowDivider]}>
@@ -288,7 +326,7 @@ export function ListGroup({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 50,
+    minHeight: 52,
     borderRadius: radius.md,
     paddingHorizontal: space.lg,
     flexDirection: 'row',
@@ -307,24 +345,27 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     padding: space.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   cardPressed: { backgroundColor: colors.cardAlt },
   titleRow: { flexDirection: 'row', alignItems: 'center', paddingTop: space.sm, paddingBottom: space.lg },
   roundButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  quietButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   helpBackdrop: { flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: 'rgba(0,0,0,0.6)' },
   help: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.xl, gap: space.lg, maxHeight: '80%', width: '100%', maxWidth: 480, alignSelf: 'center' },
   helpPoint: { flexDirection: 'row', gap: space.md },
   helpDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 8 },
-  sectionLabel: { marginTop: space.xl, marginBottom: space.sm, marginLeft: space.xs },
+  sectionLabel: { marginTop: space.xl, marginBottom: space.md, marginLeft: space.xs },
+  segments: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.md, padding: 4 },
+  segment: { flex: 1, flexDirection: 'row', gap: 6, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
+  segmentOn: { backgroundColor: colors.cardAlt },
+  segmentText: { color: colors.muted, fontSize: 15, fontWeight: '600' },
   barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.cardAlt, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },
   badge: { paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.pill },
@@ -333,11 +374,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.lg },
-  rowIcon: { width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', marginRight: space.md },
-  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 14, paddingRight: space.lg },
+  rowIcon: { width: 32, height: 32, borderRadius: radius.sm, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center', marginRight: space.md },
+  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 16, paddingRight: space.lg },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
 });

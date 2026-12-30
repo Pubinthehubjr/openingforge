@@ -126,7 +126,7 @@ export function AutocompleteCard({ rep, start, onPreview, onAdd, onCancel }: Pro
               hitSlop={10}
               onPress={() => toggle(i)}
             >
-              {on ? <Icon name={icons.check} size={22} color={colors.good} /> : <View style={styles.empty} />}
+              {on ? <Icon name={icons.check} size={22} color={colors.accent} /> : <View style={styles.empty} />}
             </Pressable>
             <Pressable
               accessibilityRole="button"
