@@ -10,6 +10,7 @@ import { PracticeSync } from '../lib/practiceService';
 import { ReminderSync } from '../lib/reminderService';
 import { RepertoireStoreProvider } from '../lib/store';
 import { headerRight } from '../components/headerRight';
+import { Tour } from '../components/Tour';
 import { HelpButton } from '../components/ui';
 import { colors } from '../theme';
 
@@ -59,6 +60,7 @@ export default function RootLayout() {
               <Stack.Screen name="book" options={{ title: 'Opening book' }} />
               <Stack.Screen name="licenses" options={{ title: 'About and licences' }} />
             </Stack>
+            <Tour />
           </View>
         </EngineProvider>
       </RepertoireStoreProvider>

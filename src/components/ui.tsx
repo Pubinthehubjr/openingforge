@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, ColorValue, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { HelpPage, helpFor } from '../lib/help';
+import { openTour } from '../lib/tourState';
 import { colors, radius, space, type } from '../theme';
 
 export interface IconName {
@@ -180,7 +181,10 @@ export function HelpButton({ page, style }: { page: string; style?: StyleProp<Vi
                 </View>
               ))}
             </ScrollView>
-            <Button title="Got it" onPress={close} />
+            <View style={{ gap: space.xs }}>
+              <Button title="Got it" onPress={close} />
+              <Button title="Tour the whole app" kind="ghost" onPress={() => (close(), openTour())} />
+            </View>
           </View>
         </View>
       </Modal>
